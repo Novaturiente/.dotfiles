@@ -950,6 +950,18 @@ ShellRoot {
         function setWallpaper(path: string): void {
             root.setWallpaper(path);
         }
+        // Read by nova-agent's screenshot tool: it refuses captures in polkit,
+        // pass and face mode and blacks out the drawn island (pill or open page)
+        // as "x,y,w,h" in global layout pixels.
+        function mode(): string {
+            return root.mode;
+        }
+        function rect(): string {
+            const p = island.mapToItem(null, 0, 0);
+            const x0 = Math.floor(win.screen.x + p.x), y0 = Math.floor(win.screen.y + p.y);
+            const x1 = Math.ceil(win.screen.x + p.x + island.width), y1 = Math.ceil(win.screen.y + p.y + island.height);
+            return [x0, y0, x1 - x0, y1 - y0].join(",");
+        }
     }
 
     // --- Wallpaper ---------------------------------------------------------
