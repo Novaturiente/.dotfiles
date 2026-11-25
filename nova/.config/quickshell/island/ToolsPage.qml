@@ -582,7 +582,7 @@ Page {
             anchors.right: parent.right
             anchors.rightMargin: Tokens.padding.small
             anchors.verticalCenter: parent.verticalCenter
-            font.family: "SF Pro Display"
+            font.family: "SFMono Nerd Font Mono"
             font.pixelSize: Tokens.fontSize.larger
             background: null
             Keys.onPressed: e => input.keyPressed(e)

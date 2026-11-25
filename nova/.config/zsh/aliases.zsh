@@ -14,7 +14,11 @@ alias cedit="nvim -c 'enew | put + | setlocal buftype=nofile bufhidden=wipe nosw
 tmux() {
     if (( $# )); then command tmux "$@"
     elif [[ -n $TMUX ]]; then command tmux choose-session
-    else command tmux attach 2>/dev/null || command tmux new-session
+    else
+        # Most recent session except "scratch" (prefix+t popup, status bar off).
+        local s=$(command tmux ls -F '#{session_last_attached} #{session_name}' 2>/dev/null |
+            grep -v ' scratch$' | sort -rn | head -1 | cut -d' ' -f2-)
+        if [[ -n $s ]]; then command tmux attach -t "=$s"; else command tmux new-session; fi
     fi
 }
 # Inside tmux: every cd saves tmux state, so a restore reopens panes in their last folder.

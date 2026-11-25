@@ -108,13 +108,19 @@ hl.workspace_rule({ workspace = "2", default_name = "Work", persistent = true })
 hl.window_rule({ match = { class = "^scrcpy$" }, scrolling_width = 0.3, workspace = "1" })
 hl.window_rule({ match = { title = "^dexmode$" }, maximize = true, workspace = "1" })
 hl.window_rule({ match = { class = "^lin-whatsapp$" }, workspace = "1" })
-hl.window_rule({ match = { class = "^io\\.github\\.nova\\.LinWhatsappNative$" }, workspace = "1" })
+-- It asks to be maximized on start; a maximized window blocks Mod+left/right focus.
+hl.window_rule({ match = { class = "^io\\.github\\.nova\\.LinWhatsappNative$" }, workspace = "1", suppress_event = "maximize" })
 hl.window_rule({ match = { class = "^novabrowser(-webkit)?$" }, workspace = "1" })
 hl.window_rule({ match = { class = "^com.mitchellh.ghostty$" }, workspace = "2" })
 hl.window_rule({ match = { title = "^tmux$" }, scrolling_width = 1.0 })
 -- Opens in the Mod+grave scratchpad; after the ghostty rule so it wins over workspace 2.
 hl.window_rule({ match = { title = "^tasks-scratchpad$" }, workspace = "special:scratch", float = true, size = { 1200, 850 }, center = true })
-hl.window_rule({ match = { class = "^(com\\.gabm\\.)?satty$" }, float = true })
+-- Mod+Shift+H home dashboard pop-up (scripts/home-popup.py): 80% of the height,
+-- width chosen so the gap is the same (10% of the height) on all four sides.
+-- Grows in and shrinks out with a fade (popin), the closest window animation to
+-- the island's page morph.
+hl.window_rule({ match = { title = "^home-popup$" }, float = true, size = { "monitor_w-monitor_h*0.2", "monitor_h*0.8" }, move = { "monitor_h*0.1", "monitor_h*0.1" }, animation = "popin 85%" })
+hl.window_rule({ match = { class = "^dev\\.faetalize\\.waytator$" }, float = true })
 hl.window_rule({ match = { title = "^Select File to Attach$" }, float = true })
 hl.window_rule({ match = { class = "^zenity$" }, float = true })
 -- GTK portal dialogs (zenity --file-selection, browser file pickers) would tile as a new column.
@@ -188,7 +194,12 @@ if hl.plugin.hyprglass then
 			fresnel_strength = 0.5,
 			specular_strength = 0.15,
 			tint_color = 0x0a0a1466,
-			brightness = 0.7,
+			brightness = 0.6,
+			lens_distortion = 0.0,
+			refraction_spread = 0.0,
+			chromatic_aberration = 0.0,
+			blur_strength = 2.5,
+			adaptive_dim = 0.0,
 		},
 	})
 end

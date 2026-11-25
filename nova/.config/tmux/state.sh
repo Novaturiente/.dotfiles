@@ -72,6 +72,7 @@ save() {
 			sleep 0.5
 			rm -f "$sdir/.dirty"
 			flush
+			"$dir/tab-roots.sh"
 		done
 		exec 9>&-
 		# A trigger that landed after the last check, while the lock was still held.
@@ -117,7 +118,7 @@ finish() {
 	# f_* names: restore's loop has already read the next row into p/sb/an/... .
 	while IFS=$tab read -r f_p f_sb f_an f_ac f_cmd f_miss; do
 		[ -n "$f_p" ] || continue
-		# Panel: 1 = agents sidebar, files/bar = project tree/button bar (agent-sidebar.sh <kind>).
+		# Panel: 1 = agents sidebar, files = project tree (agent-sidebar.sh files).
 		if [ "$f_sb" != 0 ]; then
 			cmd=$sidebar
 			[ "$f_sb" = 1 ] || cmd="$sidebar $f_sb"

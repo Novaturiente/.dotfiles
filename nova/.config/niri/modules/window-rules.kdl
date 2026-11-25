@@ -46,9 +46,9 @@ window-rule {
     default-column-width { fixed 1200; }
     default-window-height { fixed 850; }
 }
-// Screenshot editor
+// Screenshot / recording editor
 window-rule {
-    match app-id="satty"
+    match app-id=r#"^dev\.faetalize\.waytator$"#
     open-floating true
     draw-border-with-background false
 }

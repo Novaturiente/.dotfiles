@@ -91,13 +91,13 @@ binds {
     // │ SCREENSHOTS                                                                         │
     // └─────────────────────────────────────────────────────────────────────────────────────┘
     Mod+Shift+S {
-        spawn-sh "grim -g \"$(slurp)\" - | satty -f - --copy-command 'wl-copy'"
+        spawn "env" "INTEL_DEBUG=noccs" "waytator" "--screenshot"
     }
     Print {
-        screenshot
+        spawn "env" "INTEL_DEBUG=noccs" "waytator" "--screenshot" "--notify"
     }
     Ctrl+Print {
-        screenshot-screen
+        spawn-sh "INTEL_DEBUG=noccs waytator --screenshot screen --notify --screen \"$(niri msg -j focused-output | jq -r .name)\""
     }
     Alt+Print {
         screenshot-window
@@ -105,17 +105,16 @@ binds {
     // ┌─────────────────────────────────────────────────────────────────────────────────────┐
     // │ SCREEN RECORDING                                                                    │
     // └─────────────────────────────────────────────────────────────────────────────────────┘
+    // Audio (system sound / mic) is set in waytator's Preferences.
+    // INTEL_DEBUG=noccs: without it compressed Meteor Lake buffers record as green stripes
     Mod+Ctrl+R hotkey-overlay-title="Record screen / Stop" {
-        spawn-sh "~/.dotfiles/scripts/record-script.sh"
+        spawn-sh "INTEL_DEBUG=noccs waytator --record screen --screen \"$(niri msg -j focused-output | jq -r .name)\""
     }
     Mod+Ctrl+Shift+R hotkey-overlay-title="Record region / Stop" {
-        spawn-sh "~/.dotfiles/scripts/record-script.sh --region"
+        spawn "env" "INTEL_DEBUG=noccs" "waytator" "--record" "area"
     }
-    Mod+Ctrl+Alt+R hotkey-overlay-title="Record screen + system + mic / Stop" {
-        spawn-sh "~/.dotfiles/scripts/record-script.sh --fullscreen-both"
-    }
-    Mod+Ctrl+Alt+Shift+R hotkey-overlay-title="Record region + system + mic / Stop" {
-        spawn-sh "~/.dotfiles/scripts/record-script.sh --region-both"
+    Mod+Ctrl+Alt+R hotkey-overlay-title="Record window / Stop" {
+        spawn "env" "INTEL_DEBUG=noccs" "waytator" "--record" "window"
     }
     // ┌─────────────────────────────────────────────────────────────────────────────────────┐
     // │ SYSTEM CONTROLS                                                                     │

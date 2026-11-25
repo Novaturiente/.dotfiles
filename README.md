@@ -72,13 +72,12 @@ stow -d ~/.dotfiles -t ~ -D nova
 | Shell (bar, OSD, notifications, launcher, wallpaper, power menu, clipboard) | **Quickshell island** (`qs -c island`) | `nova/.config/quickshell/island/` |
 | Other menus | Quickshell (on demand) + Rofi | `nova/.config/quickshell/`, `nova/.config/rofi/` |
 | Idle/Lock | **swayidle** + swaylock (5min lock, 10min screen off, no idle suspend) | `nova/.config/swayidle/` |
-| Screenshots | grim + slurp + satty | `nova/.config/hypr/binds.lua` |
-| Screen Record | wf-recorder, wl-screenrec | `scripts/record-script.sh` |
+| Screenshots + Screen Record | waytator | `nova/.config/hypr/binds.lua` |
 | Clipboard | wl-clipboard + cliphist | run by the island |
 
 ### Theming
 
-- **Colours:** one palette drives everything. `scripts/theme.sh <name>` renders every themed config from `system/themes/templates/`; `Mod+Shift+T` opens a picker. Themes: catppuccin, tokyonight, rosepine, space-galaxy. See `system/themes/README.md`
+- **Colours:** one palette drives everything. `scripts/theme.sh <name>` renders every themed config from `system/themes/templates/`; `Mod+Shift+T` opens a picker. Themes: catppuccin, tokyonight, space-galaxy. See `system/themes/README.md`
 - **GTK:** `adw-gtk3-dark` widgets, breeze-dark icons, Bibata cursor
 - **Terminal font:** ZedMono Nerd Font (size 13)
 - **Editor font:** JetBrains Mono NL Nerd Font (size 13–15)
@@ -183,7 +182,6 @@ Full list with details: `AGENTS-reference.md` → Scripts.
 | `fix_grammar.sh` | Clipboard text → LLM API → grammar correction → paste back |
 | `ocr_select.sh` | Region select → screenshot → RapidOCR → clipboard |
 | `file_picker.sh` | Zenity file dialog → clipboard → ydotool paste |
-| `record-script.sh` | wf-recorder / wl-screenrec wrapper (full/region/audio modes) |
 
 ### Rofi Menus (`scripts/rofi/`)
 

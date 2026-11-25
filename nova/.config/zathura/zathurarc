@@ -1,2 +1,3 @@
 # Catppuccin Mocha
 include catppuccin-mocha
+set selection-clipboard clipboard

@@ -20,9 +20,9 @@ bind("CTRL + ALT + W",         run("qs -c island ipc call island toggle wallpape
 
 -- ── Applications ───────────────────────────────────────────────────────────
 bind(M .. " + space",          run("ghostty"))
-bind(M .. " + W",              app("novabrowser-webkit"))
-bind(M .. " + CTRL + W",       app("novabrowser-webkit --profile=Work"))
-bind(M .. " + SHIFT + W",      app("novabrowser-webkit --profile=personal"))
+bind(M .. " + W",              app("novabrowser"))
+bind(M .. " + CTRL + W",       app("novabrowser --profile=Work"))
+bind(M .. " + SHIFT + W",      app("novabrowser --profile=personal"))
 bind(M .. " + Return",         run("ghostty --title='tmux' -e zsh -ic tmux"))
 bind(M .. " + D",              run("qs -c island ipc call island toggle spotlight || " .. S .. "quickshell/launcher.sh"))
 bind(M .. " + SHIFT + D",      run(S .. "rofi/tv-edit.sh"))
@@ -46,21 +46,22 @@ bind(M .. " + P",              run("scrcpy --max-fps 60 -Sw --turn-screen-off --
 bind(M .. " + CTRL + P",       run("scrcpy --max-fps 60 -Sw --turn-screen-off --stay-awake --keep-active --power-off-on-close --new-display=1920x1080 --window-title 'dexmode'"))
 bind("ALT + space",            run("handy --toggle-transcription"))
 
--- ── Screenshots (niri's built-in UI → grim/slurp/satty) ─────────────────────
-local shot = "~/Desktop/Screenshots/Screenshot\\ from\\ $(date +%Y-%m-%d\\ %H-%M-%S).png"
-local function save(geom) -- grim to file + clipboard, like niri's screenshot actions
-    return run("mkdir -p ~/Desktop/Screenshots && f=" .. shot .. " && grim " .. geom .. " \"$f\" && wl-copy < \"$f\"")
-end
-bind(M .. " + SHIFT + S", run(S .. "screenshot-edit.sh"), { description = "screenshot region -> satty" })
-bind("Print",             run("mkdir -p ~/Desktop/Screenshots && f=" .. shot .. " && " .. S .. "screenshot-region.sh > \"$f\" && wl-copy < \"$f\" || rm -f \"$f\""), { description = "screenshot region" })
-bind("CTRL + Print",      save("-o \"$(hyprctl -j monitors | jq -r '.[] | select(.focused).name')\""), { description = "screenshot screen" })
-bind("ALT + Print",       save("-g \"$(hyprctl -j activewindow | jq -r '\"\\(.at[0]),\\(.at[1]) \\(.size[0])x\\(.size[1])\"')\""), { description = "screenshot window" })
-
--- ── Screen recording ───────────────────────────────────────────────────────
-bind(M .. " + CTRL + R",                 run(S .. "record-script.sh"))
-bind(M .. " + CTRL + SHIFT + R",         run(S .. "record-script.sh --region"))
-bind(M .. " + CTRL + ALT + R",           run(S .. "record-script.sh --fullscreen-both"))
-bind(M .. " + CTRL + ALT + SHIFT + R",   run(S .. "record-script.sh --region-both"))
+-- ── Screenshots + recording (waytator) ─────────────────────────────────────
+-- Save folder, clipboard copy and recording audio (system sound / mic) are set in
+-- waytator's Preferences. Screen modes pass the focused output: bare captures can
+-- also hit virtual outputs (e.g. W16). Running a --record bind again stops it.
+-- INTEL_DEBUG=noccs: else Hyprland hands over Meteor Lake compressed buffers (MTL_RC_CCS_CC)
+-- that VAAPI encodes as green stripes. Only the first launch's env counts (single instance).
+local W = "INTEL_DEBUG=noccs waytator "
+local focused = "--screen \"$(hyprctl -j monitors | jq -r '.[] | select(.focused).name')\""
+bind(M .. " + SHIFT + S", run(W .. "--screenshot"), { description = "screenshot region -> editor" })
+bind("Print",             run(W .. "--screenshot --notify"), { description = "screenshot region" })
+bind("CTRL + Print",      run(W .. "--screenshot screen --notify " .. focused), { description = "screenshot screen" })
+-- waytator has no window screenshot mode: grim the active window to file + clipboard
+bind("ALT + Print",       run("mkdir -p ~/Desktop/Screenshots && f=~/Desktop/Screenshots/Screenshot\\ from\\ $(date +%Y-%m-%d\\ %H-%M-%S).png && grim -g \"$(hyprctl -j activewindow | jq -r '\"\\(.at[0]),\\(.at[1]) \\(.size[0])x\\(.size[1])\"')\" \"$f\" && wl-copy < \"$f\""), { description = "screenshot window" })
+bind(M .. " + CTRL + R",         run(W .. "--record screen " .. focused), { description = "record screen / stop" })
+bind(M .. " + CTRL + SHIFT + R", run(W .. "--record area"), { description = "record region / stop" })
+bind(M .. " + CTRL + ALT + R",   run(W .. "--record window"), { description = "record window / stop" })
 
 -- ── System controls ────────────────────────────────────────────────────────
 bind(M .. " + SHIFT + L",       run(S .. "lock.sh"))
@@ -184,6 +185,12 @@ end
 -- Scratchpad: hidden special workspace shown over the current one.
 bind(M .. " + grave",         dsp.workspace.toggle_special("scratch"))
 bind(M .. " + SHIFT + grave", dsp.window.move({ workspace = "special:scratch" }))
+
+-- Home dashboard pop-up (scripts/home-popup.py). Activating the running instance
+-- over D-Bus toggles its window (fast); the script starts only when none runs.
+bind(M .. " + SHIFT + H", run("gdbus call --session -d site.novarch.HomePopup -o /site/novarch/HomePopup "
+    .. "-m org.freedesktop.Application.Activate '{}' >/dev/null 2>&1 || "
+    .. "systemd-run --user --scope --collect -q -- " .. S .. "home-popup.py"))
 
 -- Window switcher (niri's overview slot, Alt+Tab).
 bind("ALT + Tab",    run("qs -c island ipc call island toggle switcher"))

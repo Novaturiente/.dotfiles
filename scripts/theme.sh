@@ -180,6 +180,8 @@ apply() {
 
 reload() {
 	# Niri and Quickshell both watch their files and reload on write.
+	# The island doesn't see common/Colors.qml (outside its config folder): ask it.
+	qs -c island ipc call island reload >/dev/null 2>&1 || true
 	# bat's rebuild takes ~0.75 s and nothing waits on it; run it in the background.
 	command -v bat >/dev/null && { bat cache --build >/dev/null 2>&1 & } || true
 	# ponytail: Ghostty has no reload IPC, so open terminals keep the old

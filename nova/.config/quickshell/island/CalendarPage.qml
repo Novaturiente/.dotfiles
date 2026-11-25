@@ -613,7 +613,7 @@ Page {
             anchors.rightMargin: parent.centered ? 0 : Tokens.padding.small
             horizontalAlignment: parent.centered ? TextInput.AlignHCenter : TextInput.AlignLeft
             leftPadding: parent.centered ? padding : padding + 4
-            font.family: "SF Pro Display"
+            font.family: "SFMono Nerd Font Mono"
             font.pixelSize: Tokens.fontSize.larger
             background: null
         }

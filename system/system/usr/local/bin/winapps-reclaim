@@ -1,0 +1,12 @@
+#!/bin/bash
+# Push the paused WinApps VM's RAM out to swap (zswap first), so a paused VM holds almost no host RAM.
+# Runs as root through /etc/sudoers.d/winapps-reclaim; called by ~/.config/systemd/user/winapps-reclaim.service
+# on every 'docker pause' of WinApps. Takes no arguments on purpose: sudo allows exactly this.
+set -eu
+id=$(docker inspect -f '{{.Id}}' WinApps)
+[[ $(docker inspect -f '{{.State.Paused}}' WinApps) == true ]] || { echo "WinApps not paused, skipping"; exit 0; }
+cg=/sys/fs/cgroup/system.slice/docker-$id.scope
+before=$(<"$cg/memory.current")
+# Asking for everything: the kernel frees what it can, then fails with EAGAIN, which is expected.
+echo "$before" >"$cg/memory.reclaim" 2>/dev/null || true
+echo "WinApps reclaim: $((before >> 20)) MiB -> $(($(<"$cg/memory.current") >> 20)) MiB"

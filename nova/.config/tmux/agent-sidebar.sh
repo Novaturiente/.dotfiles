@@ -1,14 +1,14 @@
 #!/bin/bash
-# Zed-like window: agents sidebar (left), agent (middle), project tree (right), button bar (bottom).
-# agent-sidebar.sh toggle <window> [kind] -> prefix+A/E/B: open/close one panel in this window.
+# Zed-like window: agents sidebar (left), agent (middle), project tree (right).
+# agent-sidebar.sh toggle <window> [kind] -> prefix+A/E: open/close one panel in this window.
 # agent-sidebar.sh         -> draw loop, runs inside the sidebar pane.
-# agent-sidebar.sh files|bar -> runs inside the project tree / button bar pane.
+# agent-sidebar.sh files -> runs inside the project tree pane.
 # agent-sidebar.sh resize -> window-resized hook: keep the panels at their size.
-# agent-sidebar.sh next|prev <pane> -> prefix+j/k: jump to the next/previous agent.
+# agent-sidebar.sh next|prev <pane> -> prefix+J/K: jump to the next/previous agent.
 # agent-sidebar.sh popup -> prefix+S: sessions and agents in an fzf popup with a live preview.
 # agent-sidebar.sh list  -> the popup's rows.
 # Keys in the sidebar: 1-9 jump to that agent, q closes.
-# Panels are marked by pane option @sidebar: 1 = agents, files = tree, bar = buttons.
+# Panels are marked by pane option @sidebar: 1 = agents, files = tree.
 WIDTH=12% FILES_WIDTH=18%
 
 # Agent panes, in sidebar order: id, name, state, session:window, folder, command,
@@ -321,14 +321,13 @@ if [ "$1" = poke ]; then
 	exit 0
 fi
 # open <window>: hooks. Like toggle but never closes, and skipped mid-restore.
-# Window mode @mode: regular = plain tmux, ide = panels; unset = ide while some agent exists.
+# Window mode @mode: regular = plain tmux, ide (or unset, the default) = panels.
 if [ "$1" = open ]; then
 	# Gone, or the floating terminal's session (never gets panels).
 	s=$(tmux display -p -t "$2" '#{session_name}' 2>/dev/null)
 	[ -n "$s" ] && [ "$s" != scratch ] || exit 0
 	m=$(tmux show -wqv -t "$2" @mode)
 	[ "$m" = regular ] && exit 0
-	[ "$m" = ide ] || [ -n "$(agents)" ] || exit 0
 fi
 # mode <window>: prefix+I. Panels showing -> regular (close them all), else -> ide.
 if [ "$1" = mode ]; then
@@ -339,18 +338,18 @@ if [ "$1" = mode ]; then
 		tmux display 'regular mode'
 		exit 0
 	fi
-	tmux set -w -t "$2" @mode ide \; set -wu -t "$2" @sidebar_off \; set -wu -t "$2" @bar_off
+	tmux set -w -t "$2" @mode ide \; set -wu -t "$2" @sidebar_off
 	set -- open "$2"
 fi
 # panel <window> <kind>: pane id of that panel, empty if closed.
 panel() { tmux list-panes -t "$1" -F '#{pane_id} #{@sidebar}' | awk -v k="$2" '$2 == k {print $1}'; }
-# Window flag: 1 = closed by hand, 0 = opened by hand. Hooks open the bar unless closed
-# by hand; the agents sidebar and the tree start collapsed, so only after a toggle opened them.
+# Window flag: 1 = closed by hand, 0 = opened by hand. The agents sidebar and the tree
+# start collapsed, so hooks open them only after a toggle opened them.
 off_opt() { if [ "$1" = 1 ]; then echo @sidebar_off; else echo "@$1_off"; fi; }
 wanted() {
 	local v
 	v=$(tmux show -wqv -t "$1" "$(off_opt "$2")")
-	if [ "$2" = bar ]; then [ "$v" != 1 ]; else [ "$v" = 0 ]; fi
+	[ "$v" = 0 ]
 }
 # add <window> <kind>: split the panel, print its pane id.
 add() {
@@ -363,18 +362,16 @@ add() {
 		d=$(git -C "$d" rev-parse --show-toplevel 2>/dev/null || echo "$d")
 		tmux split-window -t "$1" -hfdP -F '#{pane_id}' -l "$FILES_WIDTH" -c "$d" "$0 files"
 		;;
-	bar) tmux split-window -t "$1" -vfdP -F '#{pane_id}' -l 1 "$0 bar" ;;
 	esac
 }
 if [ "$1" = toggle ] || [ "$1" = resize ] || [ "$1" = open ]; then
 	# new-window fires after-new-window and session-window-changed together; without the
 	# lock both opens see no sidebar and each splits one.
 	exec 9>"${XDG_RUNTIME_DIR:-/tmp}/tmux-agent-sidebar.lock" && flock 9
-	kinds='1 files bar'
+	kinds='1 files'
 	[ "$1" = toggle ] && kinds=${3:-1}
 	[ "$1" = resize ] && kinds=''
 	[ "$1" != open ] || [ -z "$(tmux show -gqv @restoring)" ] || exit 0
-	hadbar=$(panel "$2" bar) added=''
 	for k in $kinds; do
 		p=$(panel "$2" "$k") o=$(off_opt "$k")
 		if [ -n "$p" ]; then
@@ -382,18 +379,11 @@ if [ "$1" = toggle ] || [ "$1" = resize ] || [ "$1" = open ]; then
 		elif [ "$1" = toggle ] || wanted "$2" "$k"; then
 			# Mark before the lock drops so the next open sees it.
 			new=$(add "$2" "$k") && tmux set -p -t "$new" @sidebar "$k" \; set -w -t "$2" "$o" 0
-			[ "$k" = bar ] || added=1
 		fi
 	done
-	# A new full-height side panel also covers the bar's row: rebuild the bar so it spans the bottom again.
-	if [ -n "$added" ] && [ -n "$hadbar" ]; then
-		tmux kill-pane -t "$hadbar"
-		new=$(add "$2" bar) && tmux set -p -t "$new" @sidebar bar
-	fi
 	# Each split shrinks the others: set every panel back to its size.
 	p=$(panel "$2" 1) && [ -n "$p" ] && tmux resize-pane -t "$p" -x "$WIDTH"
 	p=$(panel "$2" files) && [ -n "$p" ] && tmux resize-pane -t "$p" -x "$FILES_WIDTH"
-	p=$(panel "$2" bar) && [ -n "$p" ] && tmux resize-pane -t "$p" -y 1
 	exit 0
 fi
 
@@ -403,51 +393,6 @@ if [ "$1" = files ]; then
 	explorenova -t "$PWD"
 	tmux set -w -t "$TMUX_PANE" @files_off 1 2>/dev/null
 	exit 0
-fi
-
-# Button bar, Zed's bottom row: agents toggle on the left; lazygit, scratch shell,
-# explorenova popup and tree toggle on the right. Blue = panel open.
-if [ "$1" = bar ]; then
-	tmux select-pane -t "$TMUX_PANE" -T bar
-	printf '\e[?25l\e[?7l\e[?1000h\e[?1006h'
-	trap 'printf "\e[?25h\e[?7h\e[?1000l\e[?1006l"' EXIT
-	on=$'\e[38;2;137;180;250m' dim=$'\e[38;2;108;112;134m' off=$'\e[0m' last=''
-	while :; do
-		read -r np vis w wid cl < <(tmux display -p -t "$TMUX_PANE" '#{window_panes} #{&&:#{window_active},#{session_attached}} #{pane_width} #{window_id} #{client_name}')
-		[ "$np" -gt 1 ] || exit
-		if [ "$vis" != 1 ]; then
-			last=''
-			sleep 1
-			continue
-		fi
-		ks=" $(tmux list-panes -t "$TMUX_PANE" -F '#{@sidebar}' | tr '\n' ' ')"
-		ac=$dim fc=$dim
-		[[ $ks == *" 1 "* ]] && ac=$on
-		[[ $ks == *" files "* ]] && fc=$on
-		# Right buttons at columns w-10, w-7, w-4, w-1 (click map below).
-		out=$(printf ' %s\uebf3%s\e[%dG%s\uea68  \uea85  \ueaf0  %s\uebf4%s' "$ac" "$off" $((w - 10)) "$dim" "$fc" "$off")
-		[ "$out" = "$last" ] || { printf '\e[H\e[2K%s' "$out"; last=$out; }
-		read -rsn1 -t1 k || continue
-		[ "$k" = $'\e' ] || continue
-		seq=''
-		while read -rsn1 -t0.05 c; do
-			seq+=$c
-			[[ $c == [Mm] ]] && break
-		done
-		[[ $seq =~ ^\[\<0\;([0-9]+)\;[0-9]+M$ ]] || continue
-		x=${BASH_REMATCH[1]}
-		# The click focused the bar; hand focus back so popups open on the agent's folder.
-		tmux last-pane -t "$TMUX_PANE" 2>/dev/null
-		# Toggles run in the server: a side panel rebuilds this bar, which would kill a child of it.
-		if ((x <= 3)); then tmux run-shell -b "'$0' toggle '$wid' 1"
-		elif ((x >= w - 2)); then tmux run-shell -b "'$0' toggle '$wid' files"
-		# Popups: press the prefix bindings (e, t, g) for the client; & so an open popup never blocks the bar.
-		elif ((x >= w - 5)); then tmux send-keys -K -c "$cl" '`' e &
-		elif ((x >= w - 8)); then tmux send-keys -K -c "$cl" '`' t &
-		elif ((x >= w - 11)); then tmux send-keys -K -c "$cl" '`' g &
-		fi
-		last=''
-	done
 fi
 
 tmux set -p -t "$TMUX_PANE" @sidebar 1 \; set -p -t "$TMUX_PANE" @sidebar_pid $$ \; select-pane -t "$TMUX_PANE" -T agents
@@ -485,7 +430,7 @@ while :; do
 	usage_foot "$TMUX_PANE"
 	# Tree: project heading, its sessions, each session's agents under it.
 	# rows = click target per screen line (p:<pane> or s:<session>), parallel to
-	# lines. Agent numbers (1-9 keys) run across sessions in the same order as prefix+j/k.
+	# lines. Agent numbers (1-9 keys) run across sessions in the same order as prefix+J/K.
 	mapfile -t all < <(agents)
 	projects
 	ids=() lines=("" "${dim} SESSIONS${off}") rows=("" "")

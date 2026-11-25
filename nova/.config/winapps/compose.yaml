@@ -11,8 +11,10 @@ services:
     env_file: ${HOME}/.local/state/winapps/windows.env # not ~/.local/share/winapps: winapps-setup --uninstall deletes that
     environment:
       VERSION: "11"
-      RAM_SIZE: "4G"
-      CPU_CORES: "4"
+      RAM_SIZE: "8G" # ceiling, not a reservation: BALLOONING hands free guest RAM back to the host
+      BALLOONING: "Y" # virtio-balloon with free-page-reporting
+      BALLOONING_MIN_MEM: "20%" # host can reclaim down to this under pressure (default 33%); never below what Windows is using
+      CPU_CORES: "8"
       DISK_SIZE: "64G"
       HOME: "${HOME}"
     ports:
@@ -22,11 +24,12 @@ services:
     cap_add:
       - NET_ADMIN
     stop_grace_period: 120s
-    restart: "no" # start by hand (winstart): the VM takes 4G RAM and boot-time CPU; on-failure brought it back at every boot
+    restart: "no" # started at login by systemd/user/winapps-vm.service, which pauses it once booted
     volumes:
       - data:/storage
       - ${HOME}:/shared # \\host.lan\Data inside Windows
-      - ${HOME}/.local/bin/winapps-src/oem:/oem # post-install RDP RemoteApp registry setup
+      - ${HOME}/.config/winapps/oem:/oem # WinApps RDP setup + lean11.ps1 (Word/Excel only), run once at first logon
+      - ${HOME}/personal/lean11/lean11.iso:/custom.iso:ro # stripped lean11 build; official ISO kept at ~/.local/state/winapps/Win11_25H2_x64.iso (use debloat.ps1 with it)
     devices:
       - /dev/kvm
       - /dev/net/tun

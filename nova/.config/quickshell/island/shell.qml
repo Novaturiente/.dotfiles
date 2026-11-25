@@ -1,5 +1,5 @@
 //@ pragma UseQApplication
-// Dynamic island — Quickshell. A pill at the top centre that shows the time,
+// Dynamic island — Quickshell. A pill floating just below the top centre that shows the time,
 // date and battery, and morphs into other pages on demand. The session shell
 // under Hyprland and niri (hyprland.lua / niri startup.kdl start it).
 //
@@ -29,7 +29,7 @@
 // in-memory notification history); it closes like any other page.
 //
 // wallpaper (Ctrl+Alt+W): strip of images in ~/Pictures; Left/Right, Enter sets,
-// Esc closes.
+// r cycles auto-rotate (off, 15m ... 24h), Esc closes.
 // theme (Mod+Shift+T): palettes from scripts/theme.sh --list; Left/Right, Enter applies.
 // tools (Mod+T): toolbox (calculator, timer, stopwatch, alarms) in ToolsPage.qml;
 // a running timer/stopwatch shows as a chip in the idle pill.
@@ -51,6 +51,7 @@ import Quickshell.Networking
 import Quickshell.Bluetooth
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Shapes
 import Qt.labs.folderlistmodel
 import common
 import "agent"
@@ -58,14 +59,16 @@ import "agent"
 ShellRoot {
     id: root
 
-    readonly property var modes: ["idle", "volume", "brightness", "dashboard", "tray", "battery", "wifi", "bluetooth", "output", "input", "spotlight", "power", "polkit", "clipboard", "wallpaper", "theme", "hub", "browser", "switcher", "calendar", "pass", "keybindings", "tools", "agent"]
+    readonly property var modes: ["idle", "volume", "brightness", "dashboard", "tray", "battery", "wifi", "bluetooth", "output", "input", "spotlight", "power", "polkit", "clipboard", "wallpaper", "theme", "hub", "browser", "switcher", "calendar", "pass", "keybindings", "tools", "face", "agent"]
+    // Space between the screen's top edge and the floating pill.
+    readonly property int islandGap: 6
     readonly property var subPages: ["battery", "wifi", "bluetooth", "output", "input"]
     property string mode: "idle"
     // Anything bigger than the pill or an OSD: grabs the keyboard and closes on
     // a click outside.
-    // Spotlight draws its own field pill and result panel, so the island has no surface then.
-    readonly property bool islandBare: mode === "spotlight"
-    readonly property bool expanded: !["idle", "volume", "brightness"].includes(mode)
+    // face (Howdy scan HUD) must not take the keyboard: Howdy's virtual keyboard
+    // presses Enter in whatever has focus (sudo's terminal, swaylock).
+    readonly property bool expanded: !["idle", "volume", "brightness", "face"].includes(mode)
     // Which slider the OSD page shows; kept apart from `mode` so the page does
     // not switch icon while it fades out.
     property string osdKind: "volume"
@@ -141,6 +144,7 @@ ShellRoot {
         } else {
             if (m === "power") {
                 powerSel = 0;
+                powerPointer = null;
                 powerArmed = -1;
             }
             island.forceActiveFocus();
@@ -230,6 +234,14 @@ ShellRoot {
         command: ["wl-paste", "--watch", "cliphist", "store"]
         running: true
     }
+    // waytator's editor exits on copy without handing the clipboard over, leaving
+    // it empty. When the clipboard empties and the newest entry is an image, serve
+    // that image again. Text is never restored, so passctl.sh's clear still holds.
+    Process {
+        command: ["wl-paste", "--watch", "sh", "-c", "exec </dev/null; wl-paste -l >/dev/null 2>&1 && exit; "
+            + "e=$(cliphist list | head -n1); case $e in *'[[ binary data'*) printf '%s\\n' \"$e\" | cliphist decode | wl-copy ;; esac"]
+        running: true
+    }
     Process {
         id: clipLister
         command: ["sh", "-c", "d=$1; mkdir -p \"$d\"; cliphist list | head -n 200 | while IFS= read -r l; do"
@@ -300,6 +312,7 @@ ShellRoot {
         { icon: 0xF0425, label: "Shut down", confirm: true, cmd: ["systemctl", "poweroff"] }
     ]
     property int powerSel: 0
+    property var powerPointer: null // same resting-cursor guard as SearchList.lastPointer
     property int powerArmed: -1
     // --- Keyboard navigation (pages without a text field) -------------------
     // h/j/k/l work as the arrows, g/G as Home/End. The focus ring shows only
@@ -535,7 +548,42 @@ ShellRoot {
         target: polkit.flow
         function onIsCompletedChanged(): void {
             if (polkit.flow?.isCompleted && root.mode === "polkit")
-                root.show(root.polkitReturn);
+                root.show(root.facePhase !== "" && root.polkitReturn === "idle" ? "face" : root.polkitReturn);
+        }
+    }
+
+    // --- Face unlock ---------------------------------------------------------
+    // Howdy scans for sudo, polkit and swaylock. /usr/local/bin/howdy-ir-pre logs
+    // "howdy-scan start" right before each scan; pam_howdy logs the result. The
+    // journal is the only place both show up whatever uid the PAM caller runs as.
+    // Idle: the notch shows the FaceScan HUD; on the polkit page it shows inline.
+    property string facePhase: "" // "", scan, ok, fail
+    property string faceLast: "scan" // facePhase without the ""
+    function faceEvent(line: string): void {
+        if (line.includes("howdy-scan start"))
+            facePhase = "scan";
+        else if (facePhase === "scan" && !line.includes("skipped"))
+            facePhase = line.includes("succeeded") ? "ok" : "fail";
+        else
+            return;
+        faceLast = facePhase;
+        faceTimer.interval = facePhase === "scan" ? 10000 : 1500; // 10 s: scan never reported back
+        faceTimer.restart();
+        flash("face");
+    }
+    Timer {
+        id: faceTimer
+        onTriggered: {
+            root.facePhase = "";
+            if (root.mode === "face")
+                root.mode = "idle";
+        }
+    }
+    Process {
+        running: true
+        command: ["journalctl", "-f", "-n", "0", "-o", "cat", "-g", "howdy-scan start|pam_howdy.*Face verification"]
+        stdout: SplitParser {
+            onRead: line => root.faceEvent(line)
         }
     }
 
@@ -875,6 +923,11 @@ ShellRoot {
         function toggleAutoHide(): void {
             root.autoHide = !root.autoHide;
         }
+        // Called by scripts/theme.sh: Quickshell only watches files inside this
+        // config folder, so a re-rendered common/Colors.qml needs a manual reload.
+        function reload(): void {
+            Quickshell.reload(false);
+        }
         function volume(arg: string): void {
             if (arg === "mute") {
                 if (root.sink?.audio)
@@ -905,7 +958,7 @@ ShellRoot {
     property string wallpaper: ""
     // Black veil over bright wallpapers so text in transparent terminals stays
     // readable. From the mean grey and the share of near-white pixels (stars,
-    // sky); 0 for dark images, capped at 0.55.
+    // sky); 0 for dark images, capped at 0.275 (half the original strength).
     property real wallDim: 0
     onWallpaperChanged: {
         wallDim = 0;
@@ -919,13 +972,40 @@ ShellRoot {
             onStreamFinished: {
                 const [mean, bright] = text.trim().split("\n").map(Number);
                 if (!isNaN(mean) && !isNaN(bright))
-                    root.wallDim = Math.min(0.55, Math.max(0, mean - 0.25) * 1.2 + bright * 1.5);
+                    root.wallDim = Math.min(0.55, Math.max(0, mean - 0.25) * 1.2 + bright * 1.5) / 2;
             }
         }
     }
     function setWallpaper(path: string): void {
         wpFile.setText(path);
         root.wallpaper = path;
+    }
+    // Auto-rotate: minutes between changes (0 = off), saved in
+    // ~/.local/state/island/wallpaper-rotate. Steps to the next image in ~/Pictures.
+    readonly property var wallRotateSteps: [0, 15, 30, 60, 120, 240, 480, 720, 1440]
+    property int wallRotate: 0
+    function setWallRotate(min: int): void {
+        wallRotate = min;
+        wpRotateFile.setText(String(min));
+    }
+    Timer {
+        interval: Math.max(1, root.wallRotate) * 60000
+        running: root.wallRotate > 0
+        repeat: true
+        onTriggered: {
+            if (!wpFiles.count)
+                return;
+            let i = -1;
+            for (let j = 0; j < wpFiles.count; j++)
+                if (wpFiles.get(j, "filePath") === root.wallpaper)
+                    i = j;
+            root.setWallpaper(wpFiles.get((i + 1) % wpFiles.count, "filePath"));
+        }
+    }
+    FileView {
+        id: wpRotateFile
+        path: Quickshell.env("HOME") + "/.local/state/island/wallpaper-rotate"
+        onLoaded: root.wallRotate = parseInt(text()) || 0
     }
     // Top level of ~/Pictures only.
     FolderListModel {
@@ -1514,7 +1594,7 @@ ShellRoot {
         anchors.left: true
         anchors.right: true
         implicitHeight: 1
-        exclusiveZone: root.autoHide ? 0 : 34
+        exclusiveZone: root.autoHide ? 0 : 34 + root.islandGap
         color: "transparent"
         WlrLayershell.namespace: "island-spacer"
         mask: Region {}
@@ -1689,14 +1769,14 @@ ShellRoot {
 
         // Soft drop shadow; a sibling because the pill clips its children.
         RectangularShadow {
-            visible: !root.islandBare
             anchors.fill: island
             radius: island.radius
-            offset.y: 6
+            offset.y: 0
             blur: 24
             spread: -2
             color: Colors.shadow
         }
+
 
         Rectangle {
             id: island
@@ -1725,11 +1805,12 @@ ShellRoot {
                     pass: passPage,
                     keybindings: keybindsPage,
                     agent: agentPage,
-                    tools: toolsPage
+                    tools: toolsPage,
+                    face: facePage
                 })[root.mode]
 
             anchors.top: parent.top
-            anchors.topMargin: root.tucked ? 4 - height : 0
+            anchors.topMargin: root.tucked ? 4 - height : root.islandGap
             anchors.horizontalCenter: parent.horizontalCenter
 
             Behavior on anchors.topMargin {
@@ -1741,26 +1822,33 @@ ShellRoot {
             HoverHandler {
                 onHoveredChanged: root.pillHovered = hovered
             }
-            // Open pages get a wider margin so content clears the 28px corners.
-            width: page.implicitWidth + (root.islandBare ? 0 : root.expanded ? Tokens.padding.largeIncreased : Tokens.padding.large) * 2
-            height: page.implicitHeight + (root.islandBare ? 0 : root.expanded ? Tokens.padding.large : Tokens.padding.small) * 2
-            radius: Math.min(height / 2, Tokens.rounding.extraLarge)
-            color: root.islandBare ? "transparent" : Colors.bg
-            border.color: root.islandBare ? "transparent" : Colors.outline
+            // Open pages get a wider margin so content clears the 10px corners;
+            // the closed pill stays fully round.
+            width: page.implicitWidth + (root.expanded ? Tokens.padding.largeIncreased : Tokens.padding.large) * 2
+            height: page.implicitHeight + (root.expanded ? Tokens.padding.large : Tokens.padding.small) * 2
+            radius: root.expanded ? 10 : height / 2
+            color: Colors.bg
             clip: true
             focus: true
 
             Keys.onEscapePressed: root.show(root.subPages.includes(root.mode) ? "dashboard" : "idle")
             Keys.onPressed: e => e.accepted = root.pageKey(e)
 
+            // Spring with visible overshoot (Dynamic Island feel); island only,
+            // other menus keep the calm Tokens curves. Springs keep velocity when
+            // a new page interrupts the morph.
             Behavior on width {
-                Anim {
-                    type: Anim.FastSpatial
+                SpringAnimation {
+                    spring: 3.2
+                    damping: 0.28
+                    epsilon: 0.5
                 }
             }
             Behavior on height {
-                Anim {
-                    type: Anim.FastSpatial
+                SpringAnimation {
+                    spring: 3.2
+                    damping: 0.28
+                    epsilon: 0.5
                 }
             }
 
@@ -2189,7 +2277,7 @@ ShellRoot {
                                             StyledTextField {
                                                 id: histReply
                                                 anchors.fill: parent
-                                                font.family: "JetBrainsMono Nerd Font"
+                                                font.family: "SFMono Nerd Font Mono"
                                                 placeholderText: hrow.modelData.n?.inlineReplyPlaceholder || "Reply…"
                                                 Keys.onEscapePressed: island.forceActiveFocus()
                                                 onAccepted: root.replyHist(hrow.modelData, text)
@@ -2258,7 +2346,7 @@ ShellRoot {
                     glyph: root.glyph(0xF0147)
                     placeholder: "Search clipboard…"
                     countText: "Shift+Del deletes · " + model.length
-                    maxRows: 7
+                    maxRows: 10
                     model: {
                         const q = text.toLowerCase();
                         return root.clips.filter(c => q === "" || c.text.toLowerCase().includes(q)).map(c => {
@@ -2499,7 +2587,10 @@ ShellRoot {
                                 decrementCurrentIndex();
                             else if (e.text === "l")
                                 incrementCurrentIndex();
-                            else
+                            else if (e.text === "r") {
+                                const s = root.wallRotateSteps;
+                                root.setWallRotate(s[(s.indexOf(root.wallRotate) + 1) % s.length]);
+                            } else
                                 return;
                             e.accepted = true;
                         }
@@ -2550,6 +2641,26 @@ ShellRoot {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: wpFiles.count ? wpFiles.get(wallList.currentIndex, "fileName") + "   (" + (wallList.currentIndex + 1) + "/" + wpFiles.count + ")" : "no images in ~/Pictures"
                         color: Colors.subtext0
+                    }
+
+                    // Auto-rotate interval; the active one is accent. r cycles it.
+                    Row {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: Tokens.spacing.small
+                        T {
+                            text: "Auto-rotate"
+                            color: Colors.subtext0
+                            font.pixelSize: Tokens.fontSize.smaller
+                        }
+                        Repeater {
+                            model: root.wallRotateSteps
+                            HistChip {
+                                required property int modelData
+                                label: modelData === 0 ? "Off" : modelData < 60 ? modelData + "m" : (modelData / 60) + "h"
+                                color: root.wallRotate === modelData ? Colors.accent : Colors.surface2
+                                onClicked: root.setWallRotate(modelData)
+                            }
+                        }
                     }
                 }
             }
@@ -2605,12 +2716,27 @@ ShellRoot {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 pressAndHoldInterval: 1000
-                                onEntered: root.powerSel = pbtn.index
+                                onPositionChanged: m => {
+                                    const p = mapToGlobal(m.x, m.y);
+                                    const last = root.powerPointer;
+                                    root.powerPointer = p;
+                                    if (last && (p.x !== last.x || p.y !== last.y))
+                                        root.powerSel = pbtn.index;
+                                }
                                 onClicked: root.powerPress(pbtn.index, false)
                                 onPressAndHold: root.powerPress(pbtn.index, true)
                             }
                         }
                     }
+                }
+            }
+
+            Page {
+                id: facePage
+                active: island.page === facePage
+
+                FaceScan {
+                    phase: root.faceLast // keeps the result while the page fades out
                 }
             }
 
@@ -2623,6 +2749,10 @@ ShellRoot {
                     spacing: Tokens.spacing.small
                     topPadding: Tokens.padding.small
                     bottomPadding: Tokens.padding.small
+                    FaceScan {
+                        visible: root.facePhase !== ""
+                        phase: root.faceLast
+                    }
                     T {
                         anchors.verticalCenter: undefined
                         text: root.glyph(0xF033E) + "  Authentication required"
@@ -2643,7 +2773,7 @@ ShellRoot {
                         StyledTextField {
                             id: polkitField
                             anchors.fill: parent
-                            font.family: "JetBrainsMono Nerd Font"
+                            font.family: "SFMono Nerd Font Mono"
                             background: null
                             echoMode: polkitPage.flow?.responseVisible ? TextInput.Normal : TextInput.Password
                             placeholderText: polkitPage.flow?.inputPrompt || "Password"
@@ -2866,7 +2996,7 @@ ShellRoot {
                             id: pskField
                             anchors.fill: parent
                             echoMode: TextInput.Password
-                            font.family: "JetBrainsMono Nerd Font"
+                            font.family: "SFMono Nerd Font Mono"
                             placeholderText: "Password for " + (root.wifiPending?.name ?? "")
                             onAccepted: {
                                 root.wifiPending?.connectWithPsk(text);

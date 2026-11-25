@@ -1,0 +1,22 @@
+[Unit]
+Description=Boot the WinApps Windows VM at login, then pause it until a Windows app opens
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=C=%h/.config/winapps/compose.yaml
+# up -d also recreates the container when compose.yaml changed
+ExecStart=/usr/bin/docker compose -f ${C} up -d
+# Windows needs about 2 minutes to finish booting
+ExecStart=/usr/bin/sleep 150
+# Skip the pause if a WinApps window opened meanwhile; winapps AUTOPAUSE pauses it after use
+ExecStart=/bin/sh -c 'ls %h/.local/share/winapps/FreeRDP_Process_*.cproc >/dev/null 2>&1 || /usr/bin/docker compose -f "$C" pause'
+TimeoutStartSec=5min
+# Shut Windows down cleanly at logout (a paused container must be unpaused first)
+ExecStop=/bin/sh -c '/usr/bin/docker compose -f "$C" unpause; /usr/bin/docker compose -f "$C" stop'
+TimeoutStopSec=150
+
+[Install]
+WantedBy=graphical-session.target

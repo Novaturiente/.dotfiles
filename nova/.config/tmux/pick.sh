@@ -1,7 +1,8 @@
 #!/bin/bash
 # Fuzzy pickers, run in tmux popups (nova/.tmux.conf). prefix+s is agent-sidebar.sh popup.
 #   pick.sh project -> prefix+N: pick a folder, open a new session there.
-#                      List: current project first (the default), then ~/Projects/*, ~/.dotfiles, zoxide.
+#                      List: current project first (the default), then ~/Projects/*, ~/Automation and its folders
+#                      (novahome), ~/.dotfiles, zoxide.
 #   pick.sh resume  -> prefix+S: past sessions of the agent in the pane under the popup, for its
 #                      folder. novacode: own list (newest first, date + session name, preview = the
 #                      session's prompts); Enter jumps to the pane if it is open, else resumes it in a
@@ -19,7 +20,8 @@ project)
 	cur=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 	d=$({
 		echo "$cur"
-		for p in ~/Projects/*/ ~/.dotfiles; do echo "${p%/}"; done
+		# -d drops globs that matched nothing (no ~/Automation on the laptop).
+		for p in ~/Projects/*/ ~/Automation ~/Automation/*/ ~/.dotfiles; do [ -d "$p" ] && echo "${p%/}"; done
 		zoxide query -l 2>/dev/null
 	} | awk '!s[$0]++' |
 		fzf --tiebreak=index --prompt 'project > ' --preview 'eza -1 --icons=always --color=always {}')

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Word
+Comment=Microsoft Word (WinApps VM)
+# winapps maps files under ~ to \\tsclient\home; files elsewhere do not open
+# The real script path, not the ~/.local/bin link: winapps finds app info in its own ../apps
+Exec=/home/nova/.local/bin/winapps-src/bin/winapps word-o365 %f
+Icon=/home/nova/.local/bin/winapps-src/apps/word-o365/icon.svg
+StartupWMClass=Microsoft Word
+Categories=Office;WordProcessor;
+MimeType=application/msword;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.openxmlformats-officedocument.wordprocessingml.template;application/vnd.ms-word.document.macroEnabled.12;application/vnd.ms-word.template.macroEnabled.12;application/rtf;

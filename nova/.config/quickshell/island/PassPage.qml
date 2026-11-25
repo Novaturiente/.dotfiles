@@ -326,7 +326,7 @@ Page {
                 anchors.fill: parent
                 anchors.leftMargin: Tokens.padding.medium
                 anchors.rightMargin: Tokens.padding.medium
-                font.family: "SF Pro Display"
+                font.family: "SFMono Nerd Font Mono"
                 font.pixelSize: Tokens.fontSize.larger
                 background: null
                 echoMode: pf.masked ? TextInput.Password : TextInput.Normal

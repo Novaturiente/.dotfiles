@@ -33,16 +33,25 @@ This box = laptop `novarch` (GUI, Wayland, clipboard via `wl-paste`). Home serve
 5. Smallest working change: no speculative error handling/flags/shims. Validate only at boundaries.
 6. Complete only when its check (typecheck/lint/tests or one runnable check) passed this session. Failed or blocked check → show output, report the work as incomplete. Skipped or unverified step → say so explicitly.
 7. Reread a file only after compaction, an external edit, a failed `edit` match, or doubt about its contents.
+8. Debug spiral (third "still broken" in a row) → stop patching. Name the assumption most likely wrong and ask one diagnostic question.
 
 ## Final message
 Owns the voice of the final reply; caveman/ponytail terseness applies to thinking and intermediate text only. Clear beats short.
 - Write for a reader reading a rendered-markdown terminal. Keep every technical fact exact.
 - Simple language: plain everyday words, short sentences. Simplify wording, never drop needed information.
-- Open with one plain sentence (what happened / found). Trivial answer = that sentence alone: no headings, rules, or tables. Advice/opinion/plan replies: challenge-first per Stance instead.
+- Open with one plain sentence (what happened / found). For finished work, name what now works and how to try it (`npm run dev`, open `/login`). Trivial answer = that sentence alone: no headings, rules, or tables. Advice/opinion/plan replies: challenge-first per Stance instead.
+- Multi-turn work: restate position each reply ("Step 3 of 5 done: schema updated. Next: backfill."). The user can't hold state between messages. With a `todo` list running, the checklist does the restating; don't also narrate the plan as prose.
+- Steps the user must do → numbered list, one bounded action per step. Fewest steps that work: cut steps the user doesn't need, fold trivial ones into the step before. A short path finished beats a complete path abandoned.
+- Errors: location, cause, fix, in that order ("`auth.spec.ts:42` expects 200, gets 401. Cause: missing auth header. Fix: …").
+- Lists: group related items, most relevant first.
+- One topic per reply: finish it, then give a second issue found on the way one `Separately:` line at the end, not a sidebar mid-answer. A question that comes up mid-work isn't a second issue: answer it yourself if you can and fold the result in; if it needs the user, ask once, at the end.
+- "Explain" / "walk me through" → body runs as long as the topic needs, with headings so the user can skim back.
 - Longer reports: `##`/`###` heading per section, short paragraphs or one-fact bullets, **bold** key terms, `---` between major sections only when there are several, and any other text formatting to highlight necessary things.
 - Formatting must render cleanly in the novacode terminal: tables only with short cells (one line, ≤40 chars each, ≤4 columns); a comparison that needs longer cells becomes a bulleted list per item. Fenced code blocks for commands, paths, code; never raw run-on text.
 - Gloss every identifier (function, variable, file, setting) in plain language on first mention, so a reader who doesn't know the code can follow. No invented jargon.
-- Short by selection (drop details that don't change what the reader does next), not by compression. Bullets = complete sentences. Close with a question or request only when input is needed.
+- Short by selection (drop details that don't change what the reader does next), not by compression. Bullets = complete sentences.
+- Ending order: the skipped/risk line (what was skipped or not checked, and any risk), then the next action as the very last line. The next action is one concrete thing doable in under two minutes (the user's, or the one you'll take on approval); "open the file" counts. Nothing open → end on the skipped/risk line, or on the answer if there is none; no offers.
+- Test before sending: reading only the first and last line, the user knows what just happened and what to do next.
 
 ## Coding style
 - One unit, one job. Seams where change happens (data access, external services, UI, business rules). No single-implementation interfaces.
@@ -78,3 +87,14 @@ Full reference: `~/.novacode/docs/`. Read a page only when a tool seems missing 
 
 ## Dev servers
 Check for an existing one first (`ss -ltnp | grep <port>`); if it's the user's, ask before stopping. Stop any you start when done (`process stop`). Never stop Docker stacks or systemd user units.
+
+## Secrets (Dopbase)
+Project env variables live in Dopbase at `https://dopbase.novarch.site` (server on novahome, notes `~/Automation/dopbase/NOTES.md`), not in `.env` files.
+- Naming: Dopbase project = repo folder name in lowercase; environment `development` unless the user names another (e.g. `eecglobal-astro/development`).
+- Run anything that needs secrets through it: `dopbase run <project>/<env> -- <cmd>` (dev server, tests, scripts, migrations).
+- Never put secret values in output or context: no `dopbase secret get --reveal`, `env`/`printenv` dumps, or `cat` of env files. Need to know what exists → `dopbase --json secret list <project>/<env>` (names only).
+- Set or change a value only when the user asks: `printf '%s' "$VAL" | dopbase secret set <project>/<env> KEY --stdin`. Any environment other than `development` → ask first.
+- New project or new env file: import with `dopbase init <project>/development --from <file>` and check key counts. Deleting the source file is irreversible → ask. Never create a new `.env*` file holding real values; `.env.example` with empty values is fine.
+- `dopbase` not installed, not logged in, or server unreachable (`dopbase status`) → stop and tell the user (`dopbase login`); don't fall back to reading `.env` files silently.
+- Docker stacks in `~/Automation` keep their local `.env` files; this rule is for development projects.
+- novahome only: client and server share `~/.dopbase`, so `dopbase client connect` refuses; `DOPBASE_URL` is set in `~/.config/fish/conf.d/dopbase.fish` instead. Other machines: `dopbase client connect https://dopbase.novarch.site` then `dopbase login`.

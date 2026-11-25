@@ -3,7 +3,8 @@
 //
 // The page owns the data: it filters on `text` and hands back `model`, an
 // array of rows { title, sub, icon (image url), glyph (Nerd Font text),
-// thumb (large image url, makes the row tall), dim (bool) }.
+// thumb (large image url, makes the row tall), dim (bool), section (group
+// name: a header and divider show where it changes; keep groups contiguous) }.
 //
 // Keys: Up/Down, Ctrl+K/J or Ctrl+P/N move (wrapping), Enter emits accepted(), Esc emits
 // escaped(). A page sees every key first through keyPressed(e) and can take it
@@ -26,12 +27,15 @@ Column {
     property int listWidth: 720
     property int rowHeight: 56
     property int maxRows: 8
-    // Field and list as two separate surfaces (a pill, a panel below it) for
-    // a page that hides the island surface; Spotlight.
-    property bool detached: false
+    readonly property int headerHeight: compact ? 26 : 30
+    // Slim bar for Spotlight: borderless field with an accent underline, then
+    // one-line rows (small icon, title left, dim subtitle right) under group headers.
+    property bool compact: false
 
     readonly property var current: model[currentIndex]
-    property point lastPointer
+    // Last pointer position seen over a row; null after reset() so a cursor resting
+    // where the list opens is recorded, not treated as a move.
+    property var lastPointer: null
 
     signal accepted(int index, var row)
     signal escaped
@@ -43,27 +47,43 @@ Column {
     function reset(): void {
         field.text = "";
         currentIndex = 0;
+        lastPointer = null;
+    }
+    // Section name to show above row i, or "" when it continues the group.
+    function headerAt(i: int): string {
+        const s = model[i] && model[i].section || "";
+        return s !== "" && (i === 0 || model[i - 1].section !== s) ? s : "";
     }
     function move(d: int): void {
         if (model.length)
             currentIndex = (currentIndex + d + model.length) % model.length;
     }
 
-    spacing: detached ? Tokens.spacing.medium : Tokens.spacing.small
+    spacing: Tokens.spacing.small
 
     onModelChanged: if (currentIndex >= model.length) currentIndex = 0
 
     Rectangle {
         width: sl.listWidth
-        height: 50
-        radius: sl.detached ? height / 2 : Tokens.rounding.large
-        color: sl.detached ? Colors.bg : Colors.inputBg
-        border.color: field.activeFocus && !sl.detached ? Qt.alpha(Colors.accent, 0.6) : Colors.outline
-        border.width: 1
+        height: sl.compact ? 40 : 50
+        radius: Tokens.rounding.large
+        color: sl.compact ? "transparent" : Colors.inputBg
+        border.color: field.activeFocus ? Qt.alpha(Colors.accent, 0.6) : Colors.outline
+        border.width: sl.compact ? 0 : 1
+
+        // Compact: the island surface is the bar; this line marks where to type.
+        Rectangle {
+            visible: sl.compact
+            anchors.bottom: parent.bottom
+            width: parent.width
+            height: 2
+            radius: 1
+            color: Colors.accent
+        }
 
         T {
             id: icon
-            x: Tokens.padding.large
+            x: sl.compact ? Tokens.padding.small : Tokens.padding.large
             text: sl.glyph
             color: Colors.accent
             font.pixelSize: Tokens.fontSize.large
@@ -75,7 +95,7 @@ Column {
             anchors.right: countLabel.left
             anchors.rightMargin: Tokens.spacing.small
             anchors.verticalCenter: parent.verticalCenter
-            font.family: "SF Pro Display"
+            font.family: "SFMono Nerd Font Mono"
             font.pixelSize: Tokens.fontSize.larger
             background: null
             placeholderText: sl.placeholder
@@ -120,22 +140,17 @@ Column {
     }
 
     Rectangle {
-        readonly property int pad: sl.detached ? Tokens.padding.small : 0
         visible: sl.model.length > 0
         width: sl.listWidth
-        height: list.height + pad * 2
-        radius: Tokens.rounding.extraLarge
-        color: sl.detached ? Colors.bg : "transparent"
-        border.color: Colors.outline
-        border.width: sl.detached ? 1 : 0
+        height: list.height
+        color: "transparent"
 
         ListView {
             id: list
-            x: parent.pad
-            y: parent.pad
-            width: parent.width - parent.pad * 2
+            width: parent.width
             // From the model, not contentHeight: a 0-high ListView builds no rows.
-            height: Math.min(sl.model.reduce((h, r) => h + (r.thumb ? 2 : 1), 0), sl.maxRows) * sl.rowHeight
+            // Tall enough for the first maxRows items, whatever their height.
+            height: sl.model.slice(0, sl.maxRows).reduce((h, r, i) => h + (r.thumb ? 2 : 1) * sl.rowHeight + (sl.headerAt(i) ? sl.headerHeight : 0), 0)
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             model: sl.model
@@ -144,17 +159,92 @@ Column {
             ScrollBar.vertical: StyledScrollBar {
                 flickable: list
             }
-            delegate: Rectangle {
-                id: row
+            delegate: Item {
+                id: slot
                 required property int index
                 required property var modelData
-                readonly property bool sel: index === sl.currentIndex
+                readonly property string header: sl.headerAt(index)
                 width: ListView.view.width
+                height: (header ? sl.headerHeight : 0) + row.height
+
+                // Group header: divider (not above the first group) and a small label.
+                Rectangle {
+                    visible: slot.header !== "" && slot.index > 0
+                    x: Tokens.padding.medium
+                    y: 4
+                    width: parent.width - 2 * Tokens.padding.medium
+                    height: 1
+                    color: Colors.outline
+                }
+                T {
+                    visible: slot.header !== ""
+                    anchors.verticalCenter: undefined
+                    x: Tokens.padding.medium
+                    y: sl.compact ? 8 : 10
+                    text: slot.header.toUpperCase()
+                    color: Colors.accent
+                    font.pixelSize: 11
+                    font.weight: Font.DemiBold
+                    font.letterSpacing: 1
+                }
+
+            Rectangle {
+                id: row
+                readonly property int index: slot.index
+                readonly property var modelData: slot.modelData
+                readonly property bool sel: index === sl.currentIndex
+                y: slot.header ? sl.headerHeight : 0
+                width: parent.width
                 height: modelData.thumb ? sl.rowHeight * 2 : sl.rowHeight
                 radius: Tokens.rounding.medium
-                color: sel ? Colors.surface2 : hover.containsMouse ? Colors.surface0 : "transparent"
+                color: sel ? (sl.compact ? Qt.alpha(Colors.accent, 0.18) : Colors.surface2) : hover.containsMouse ? Colors.surface0 : "transparent"
+
+                // Compact: one line, icon and title left, subtitle right.
+                Item {
+                    id: compactIcon
+                    visible: sl.compact
+                    x: Tokens.padding.medium
+                    width: 20
+                    height: 20
+                    anchors.verticalCenter: parent.verticalCenter
+                    Image {
+                        anchors.fill: parent
+                        visible: !!row.modelData.icon
+                        source: row.modelData.icon || ""
+                        sourceSize: Qt.size(40, 40)
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                    }
+                    T {
+                        anchors.centerIn: parent
+                        visible: !row.modelData.icon
+                        text: row.modelData.glyph || ""
+                        color: row.sel ? Colors.accent : Colors.subtext0
+                    }
+                }
+                T {
+                    id: compactSub
+                    visible: sl.compact
+                    anchors.right: parent.right
+                    anchors.rightMargin: Tokens.padding.medium
+                    width: Math.min(implicitWidth, parent.width * 0.45)
+                    text: row.modelData.sub || ""
+                    elide: Text.ElideMiddle
+                    font.pixelSize: Tokens.fontSize.smaller
+                    color: Colors.subtext
+                }
+                T {
+                    visible: sl.compact
+                    x: compactIcon.x + compactIcon.width + Tokens.spacing.small
+                    width: compactSub.x - x - Tokens.spacing.medium
+                    text: row.modelData.title || ""
+                    elide: Text.ElideRight
+                    font.weight: Font.Medium
+                    color: row.sel ? Colors.accent : row.modelData.dim ? Colors.subtext0 : Colors.fg
+                }
 
                 Row {
+                    visible: !sl.compact
                     x: Tokens.padding.medium
                     width: parent.width - 2 * Tokens.padding.medium
                     anchors.verticalCenter: parent.verticalCenter
@@ -214,16 +304,17 @@ Column {
                     // resting cursor while the island grows must not steal the selection.
                     onPositionChanged: m => {
                         const p = mapToGlobal(m.x, m.y);
-                        if (p.x === sl.lastPointer.x && p.y === sl.lastPointer.y)
-                            return;
+                        const last = sl.lastPointer;
                         sl.lastPointer = p;
-                        sl.currentIndex = row.index;
+                        if (last && (p.x !== last.x || p.y !== last.y))
+                            sl.currentIndex = row.index;
                     }
                     onClicked: {
                         sl.currentIndex = row.index;
                         sl.accepted(row.index, row.modelData);
                     }
                 }
+            }
             }
         }
     }

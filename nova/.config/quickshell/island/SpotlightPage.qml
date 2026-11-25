@@ -1,7 +1,9 @@
 // Mod+D Spotlight: one field over apps, open windows, island pages, the Mod+T
 // tools, system toggles, power actions, novabrowser bookmarks/history, files
 // under ~ and the web. A sum
-// shows its answer first. Nothing is listed until you type.
+// shows its answer first. Nothing is listed until you type. Results come in
+// groups, each under its own header: Apps, Tools, Files, Windows, Island,
+// System, Browser, Web.
 //
 // Enter launches / focuses / opens files (xdg-open) / opens a folder as a tmux
 // session (scripts/quickshell/tmux-open.sh) / copies the answer / opens the
@@ -9,6 +11,10 @@
 // other than Lock need a second Enter within 3 s. Esc closes.
 //
 // Files: fd over ~ with hidden files, caches skipped, 150 ms after the last key.
+//
+// Order inside each group: most used first, then A-Z. Apps come pre-sorted
+// that way by applaunch.sh (its own counts); everything else is counted here,
+// in ~/.local/state/island/spotlight-counts.json.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -61,6 +67,11 @@ Page {
     property var urls: []  // browser-urls.sh rows, loaded on open
     property var files: [] // [{dir, path}] from the last fd run
     property int armed: -1 // power action waiting for its second Enter
+    property var counts: ({}) // useKey(row) -> times picked
+
+    function useKey(row: var): string {
+        return row.kind + ":" + (row.kind === "win" ? row.sub : row.view ?? row.mode ?? row.value ?? row.index ?? row.title);
+    }
 
     readonly property string query: search.text.trim()
     readonly property var rows: {
@@ -78,54 +89,71 @@ Page {
         // A plain number is not a sum worth showing.
         const ans = Tools.calc(q);
         if (ans && !/^[\d.,\s]+$/.test(q))
-            out.push({ kind: "calc", title: "= " + ans, sub: "Calculator · Enter copies", glyph: g(0xF00EC), value: ans });
+            out.push({ section: "Calculator", kind: "calc", title: "= " + ans, sub: "Enter copies", glyph: g(0xF00EC), value: ans });
 
-        const hits = apps.filter(a => has(a.name));
-        const lq = q.toLowerCase();
-        const starts = hits.filter(a => a.name.toLowerCase().startsWith(lq));
-        starts.concat(hits.filter(a => !starts.includes(a))).slice(0, 6).forEach(a => out.push({
-                    kind: "app", title: a.name, sub: a.comment || "Application",
+        apps.filter(a => has(a.name)).forEach(a => out.push({
+                    section: "Apps", kind: "app", title: a.name, sub: a.comment || "Application",
                     icon: Quickshell.iconPath(a.icon, "application-x-executable"), file: a.file
                 }));
 
-        ToplevelManager.toplevels.values.filter(t => has((t.title || "") + " " + (t.appId || ""))).slice(0, 4).forEach(t => out.push({
-                    kind: "win", title: t.title || "(untitled)", sub: "Window · " + (t.appId || ""),
+        tools.filter(t => has(t.title)).forEach(t => out.push({ section: "Tools", kind: "tool", title: t.title, sub: "Mod+T tool", glyph: g(t.icon), view: t.view }));
+
+        // Older fd results still show while a newer run is pending, if they match.
+        files.filter(f => has(f.path.slice(f.path.lastIndexOf("/") + 1))).forEach(f => out.push({
+                    section: "Files", kind: "file", title: f.path.slice(f.path.lastIndexOf("/") + 1),
+                    sub: f.path.replace(home, "~"), glyph: g(f.dir ? 0xF024B : 0xF0214), value: f.path, dir: f.dir
+                }));
+
+        ToplevelManager.toplevels.values.filter(t => has((t.title || "") + " " + (t.appId || ""))).forEach(t => out.push({
+                    section: "Windows", kind: "win", title: t.title || "(untitled)", sub: t.appId || "",
                     icon: Quickshell.iconPath(t.appId, "application-x-executable"), win: t
                 }));
 
-        tools.filter(t => has(t.title)).forEach(t => out.push({ kind: "tool", title: t.title, sub: "Tools", glyph: g(t.icon), view: t.view }));
+        islandPages.filter(p => has(p.title + " " + (p.keys || ""))).forEach(p => out.push({ section: "Island", kind: "page", title: p.title, sub: "Island page", glyph: g(p.icon), mode: p.mode }));
 
         toggles.filter(t => has(t.title + " " + t.keys)).forEach(t => out.push({
-                    kind: "toggle", title: t.title, sub: "System · " + (t.on ? "On" : "Off") + " · Enter toggles", glyph: g(t.icon), act: t.act
+                    section: "System", kind: "toggle", title: t.title, sub: (t.on ? "On" : "Off") + " · Enter toggles", glyph: g(t.icon), act: t.act
                 }));
-
-        islandPages.filter(p => has(p.title + " " + (p.keys || ""))).forEach(p => out.push({ kind: "page", title: p.title, sub: "Island", glyph: g(p.icon), mode: p.mode }));
 
         powerActions.forEach((a, i) => {
             if (has(a.label))
-                out.push({ kind: "power", title: armed === i ? a.label + ": press Enter again" : a.label, sub: "System", glyph: g(a.icon), index: i, confirm: a.confirm });
+                out.push({ section: "System", kind: "power", title: armed === i ? a.label + ": press Enter again" : a.label, sub: "Power", glyph: g(a.icon), index: i, confirm: a.confirm });
         });
 
-        urls.filter(r => has(r.title + " " + r.url)).slice(0, 4).forEach(r => out.push({
-                    kind: "url", title: (r.bookmark ? "★ " : "") + r.title, sub: r.url,
+        urls.filter(r => has(r.title + " " + r.url)).forEach(r => out.push({
+                    section: "Browser", kind: "url", title: (r.bookmark ? "★ " : "") + r.title, sub: r.url,
                     icon: r.icon ? "file://" + r.icon : "", glyph: g(r.bookmark ? 0xF00C0 : 0xF059F), value: r.url
-                }));
-
-        // Older fd results still show while a newer run is pending, if they match.
-        files.filter(f => has(f.path.slice(f.path.lastIndexOf("/") + 1))).slice(0, 8).forEach(f => out.push({
-                    kind: "file", title: f.path.slice(f.path.lastIndexOf("/") + 1),
-                    sub: f.path.replace(home, "~"), glyph: g(f.dir ? 0xF024B : 0xF0214), value: f.path, dir: f.dir
                 }));
 
         // Same url test as browser-open.sh, which does the real resolving.
         const isUrl = !/\s/.test(q) && /^([a-z][a-z0-9+.-]*:\/\/|localhost|127\.0\.0\.1|[^\s]+\.[a-z]{2,}(:\d+)?(\/|$))/i.test(q);
-        out.push({ kind: "web", title: isUrl ? "Open " + q : "Search the web for “" + q + "”", sub: "Web", glyph: g(0xF059F), value: q });
-        return out;
+        out.push({ section: "Web", kind: "web", title: isUrl ? "Open " + q : "Search the web for “" + q + "”", sub: isUrl ? "Browser" : "Search engine", glyph: g(0xF059F), value: q });
+
+        // Rank each group (apps keep applaunch.sh's order), then cap it.
+        const caps = { Apps: 6, Files: 8, Windows: 4, Browser: 4 };
+        const groups = {};
+        out.forEach(r => (groups[r.section] = groups[r.section] || []).push(r));
+        const n = r => counts[useKey(r)] || 0;
+        return [].concat(...Object.keys(groups).map(s => {
+            const rows = s === "Apps" ? groups[s] : groups[s].slice().sort((a, b) => n(b) - n(a) || a.title.localeCompare(b.title));
+            return rows.slice(0, caps[s] ?? rows.length);
+        }));
+    }
+
+    function countUse(row: var): void {
+        const c = Object.assign({}, counts);
+        const k = useKey(row);
+        c[k] = (c[k] || 0) + 1;
+        counts = c;
+        countsFile.setText(JSON.stringify(c));
     }
 
     function accept(row: var): void {
         if (!row)
             return;
+        // Count real picks only: not the first Enter of a power action that asks to confirm.
+        if (!["app", "calc", "web"].includes(row.kind) && !(row.kind === "power" && row.confirm && armed !== row.index))
+            countUse(row);
         switch (row.kind) {
         case "app":
             launchApp(row.file);
@@ -168,6 +196,18 @@ Page {
         armed = -1;
         urlLoader.running = true;
         Qt.callLater(() => search.focusField());
+    }
+
+    FileView {
+        id: countsFile
+        path: page.home + "/.local/state/island/spotlight-counts.json"
+        onLoaded: {
+            try {
+                page.counts = JSON.parse(text());
+            } catch (e) {
+                page.counts = {};
+            }
+        }
     }
 
     Timer {
@@ -221,10 +261,13 @@ Page {
     SearchList {
         id: search
         glyph: String.fromCodePoint(0xF0349)
-        placeholder: "Search apps, files, windows, the web… or type a sum"
+        placeholder: "Search…"
         emptyText: ""
-        detached: true
+        compact: true
         countText: ""
+        listWidth: 520
+        rowHeight: 34
+        maxRows: 9
         model: page.rows
         onTextChanged: {
             page.armed = -1;

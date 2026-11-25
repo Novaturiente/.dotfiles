@@ -23,7 +23,8 @@ packages = [
   "sesh-bin",
   "himalaya",
   "moonlight-qt",
-  "zed",
   "qmd",
-  "epiphany",
+  "niri",
+  "waytator",
+  "nerd-fonts-sf-mono",
 ]

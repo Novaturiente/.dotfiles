@@ -1,0 +1,2 @@
+# Lets nova swap out the paused WinApps VM without a password (see /usr/local/bin/winapps-reclaim).
+nova ALL=(root) NOPASSWD: /usr/local/bin/winapps-reclaim ""

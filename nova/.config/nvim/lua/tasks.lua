@@ -174,13 +174,24 @@ local function uncomplete_lines(first, last)
   busy = false
 end
 
+-- The three files as tabs (the old config used bufferline for this); current one highlighted.
+function M.tabline()
+  local s, cur = "", vim.api.nvim_get_current_buf()
+  for _, name in ipairs({ "tasks", "completed", "notes" }) do
+    s = s .. (buf(name) == cur and "%#TabLineSel#" or "%#TabLine#") .. " " .. name .. " "
+  end
+  return s .. "%#TabLineFill#"
+end
+
 function M.open()
   vim.fn.mkdir(dir, "p")
   for _, f in pairs(files) do
     if vim.fn.filereadable(f) == 0 then vim.fn.writefile({}, f) end
   end
 
-  -- Bufferline orders by buffer number, so open in display order.
+  -- Tabs in buffer-number order, so open in display order.
+  vim.o.showtabline = 2
+  vim.o.tabline = "%!v:lua.require'tasks'.tabline()"
   vim.cmd.edit(files.tasks)
   vim.cmd.edit(files.completed)
   vim.cmd.edit(files.notes)
@@ -218,6 +229,7 @@ function M.open()
   for _, b in pairs({ tb, cb, buf("notes") }) do
     vim.keymap.set("n", "<Tab>", "<cmd>bnext<CR>", { buffer = b, desc = "Next tab" })
     vim.keymap.set("n", "<S-Tab>", "<cmd>bprevious<CR>", { buffer = b, desc = "Previous tab" })
+    vim.keymap.set("n", "q", "<cmd>xall<CR>", { buffer = b, desc = "Save and close scratchpad" })
   end
 
   -- Land at the bottom of the task list, in normal mode.

@@ -5,7 +5,7 @@ import common
 
 Text {
     color: Colors.fg
-    font.family: "SF Pro Display"
+    font.family: "SFMono Nerd Font Mono"
     font.features: { "tnum": 1 } // fixed-width digits so the clock doesn't shift
     font.pixelSize: Tokens.fontSize.normal
     anchors.verticalCenter: parent ? parent.verticalCenter : undefined

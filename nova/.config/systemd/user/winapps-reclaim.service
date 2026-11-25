@@ -1,0 +1,13 @@
+[Unit]
+Description=Swap out the WinApps VM's RAM each time it is paused
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+# Covers both pause paths: winapps-vm.service after boot and the winapps AUTOPAUSE after use.
+ExecStart=/bin/sh -c '/usr/bin/docker events --filter container=WinApps --filter event=pause --format x | while read -r _; do /usr/bin/sudo -n /usr/local/bin/winapps-reclaim; done'
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=graphical-session.target

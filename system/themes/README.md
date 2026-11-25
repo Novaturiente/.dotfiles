@@ -68,8 +68,8 @@ Quickshell only auto-registers singletons inside a config's own root, so the
 shared one is reached as a QML module: `import common`, which needs
 `QML2_IMPORT_PATH=~/.config/quickshell` — set in `hypr/hyprland.lua` (`hl.env`) under
 Hyprland and in niri's `modules/environment.kdl` under niri.
-Its greys and text colours are fixed neutrals on every theme (Apple-style, for
-contrast); only `accent` and the hues (`red`, `green`, …) follow the palette.
+Every colour in it follows the palette (surfaces, text, `accent`, hues) except
+the white `outline` hairline, the `zebra` row tint and the `shadow`.
 The panel colour `bg` is 90% opaque, and Hyprland blurs what shows through
 (the `layer_rule` for `island` and `quickshell-*` in `hypr/hyprland.lua`).
 

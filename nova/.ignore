@@ -1,0 +1,23 @@
+# Read by fd and ripgrep (and everything built on them: the island Spotlight, tv, the nvim
+# file picker) for any search under $HOME. Gitignore syntax; a leading / means "in $HOME".
+# Add a line here when a finder shows noise. Use `fd --no-ignore` / `rg --no-ignore` to bypass.
+
+# novahome's home, mounted with sshfs (hyprland.lua): every listing is a network round trip
+/server/
+
+# caches and toolchains, never worth opening by hand
+/.cache/
+/.local/share/
+/.local/state/
+/.cargo/
+/.rustup/
+/.npm/
+/.npm-global/
+/.tnr/
+/.var/
+
+# generated, in any project
+node_modules/
+__pycache__/
+.venv/
+site-packages/

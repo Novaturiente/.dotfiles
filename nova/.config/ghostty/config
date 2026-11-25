@@ -31,6 +31,11 @@ confirm-close-surface = false
 mouse-hide-while-typing = true
 
 # Keybindings
+# Free Ctrl+Shift+J for nvim (select down); Ghostty's default pastes a screen dump path with it
+keybind = ctrl+shift+j=unbind
+# Ctrl+Backspace = Ctrl+W (delete word) everywhere. Ghostty otherwise sends a bare ^H, which
+# tmux passes on as C-h and novacode ignores.
+keybind = ctrl+backspace=text:\x17
 # Config Management
 keybind = ctrl+a>r=reload_config
 

@@ -44,9 +44,23 @@ text/x-org=nvim.desktop
 text/x-readme=nvim.desktop
 text/x-log=nvim.desktop
 text/english=nvim.desktop
-text/csv=nvim.desktop
 text/tab-separated-values=nvim.desktop
 application/pdf=org.pwmt.zathura.desktop
+
+# Office documents — Excel and Word in the WinApps VM (nova/.local/share/applications/winapps-*.desktop)
+text/csv=winapps-excel.desktop
+application/vnd.ms-excel=winapps-excel.desktop
+application/vnd.openxmlformats-officedocument.spreadsheetml.sheet=winapps-excel.desktop
+application/vnd.openxmlformats-officedocument.spreadsheetml.template=winapps-excel.desktop
+application/vnd.ms-excel.sheet.macroEnabled.12=winapps-excel.desktop
+application/vnd.ms-excel.template.macroEnabled.12=winapps-excel.desktop
+application/vnd.ms-excel.sheet.binary.macroEnabled.12=winapps-excel.desktop
+application/msword=winapps-word.desktop
+application/vnd.openxmlformats-officedocument.wordprocessingml.document=winapps-word.desktop
+application/vnd.openxmlformats-officedocument.wordprocessingml.template=winapps-word.desktop
+application/vnd.ms-word.document.macroEnabled.12=winapps-word.desktop
+application/vnd.ms-word.template.macroEnabled.12=winapps-word.desktop
+application/rtf=winapps-word.desktop
 
 # Everything else text-shaped (code, config) — Neovim too
 text/css=nvim.desktop

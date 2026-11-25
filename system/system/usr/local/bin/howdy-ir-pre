@@ -19,6 +19,10 @@
 # user's ~/.config instead, finds nothing, and exits 0 without touching the emitter.
 CONF=/root/.config/linux-enable-ir-emitter.toml
 
+# Tells the Quickshell island (journalctl -f in island/shell.qml) to show the
+# face-scan animation. /dev/log is open to every uid, so this works for all callers.
+logger -t howdy-scan "howdy-scan start" 2>/dev/null
+
 if [ -r "$CONF" ]; then
     HOME=/root exec /usr/bin/linux-enable-ir-emitter run --config "$CONF" >/dev/null 2>&1
 fi
