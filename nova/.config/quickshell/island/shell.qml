@@ -33,6 +33,8 @@
 // theme (Mod+Shift+T): palettes from scripts/theme.sh --list; Left/Right, Enter applies.
 // tools (Mod+T): toolbox (calculator, timer, stopwatch, alarms) in ToolsPage.qml;
 // a running timer/stopwatch shows as a chip in the idle pill.
+// agent (Mod+A): nova-agent chat (island/agent -> ~/personal/nova-agent/shell); opens by
+// itself on an approval or ask; open cards (⚠ n) or a running reply (…) show as a chip.
 //
 // Adding a mode: add its name to `modes`, a Page below, and a line in `page`.
 import Quickshell
@@ -51,11 +53,12 @@ import QtQuick
 import QtQuick.Effects
 import Qt.labs.folderlistmodel
 import common
+import "agent"
 
 ShellRoot {
     id: root
 
-    readonly property var modes: ["idle", "volume", "brightness", "dashboard", "tray", "battery", "wifi", "bluetooth", "output", "input", "spotlight", "power", "polkit", "clipboard", "wallpaper", "theme", "hub", "browser", "switcher", "calendar", "pass", "keybindings", "tools"]
+    readonly property var modes: ["idle", "volume", "brightness", "dashboard", "tray", "battery", "wifi", "bluetooth", "output", "input", "spotlight", "power", "polkit", "clipboard", "wallpaper", "theme", "hub", "browser", "switcher", "calendar", "pass", "keybindings", "tools", "agent"]
     readonly property var subPages: ["battery", "wifi", "bluetooth", "output", "input"]
     property string mode: "idle"
     // Anything bigger than the pill or an OSD: grabs the keyboard and closes on
@@ -1721,6 +1724,7 @@ ShellRoot {
                     calendar: calendarPage,
                     pass: passPage,
                     keybindings: keybindsPage,
+                    agent: agentPage,
                     tools: toolsPage
                 })[root.mode]
 
@@ -1847,6 +1851,19 @@ ShellRoot {
                                 toolsPage.startView = toolsPage.pillView;
                                 root.show("tools");
                             }
+                        }
+                    }
+
+                    // nova-agent: open cards or a running reply; click opens the agent page.
+                    T {
+                        visible: agentPage.pillText !== ""
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: agentPage.pillText
+                        color: agentPage.pillText.startsWith("⚠") ? Colors.yellow : Colors.accent
+                        MouseArea {
+                            anchors.fill: parent
+                            anchors.margins: -3
+                            onClicked: root.show("agent")
                         }
                     }
 
@@ -2300,6 +2317,18 @@ ShellRoot {
                 active: island.page === toolsPage
                 onCloseRequested: root.show("idle")
                 onOpenPage: m => root.show(m)
+            }
+            // nova-agent (island/agent -> ~/personal/nova-agent/shell). wantsOpen: a new
+            // approval/ask card or a notification's Open; never over the password prompt
+            // or the Howdy HUD. Cards never take focus (ADR-047 item 4 in nova-agent).
+            AgentPage {
+                id: agentPage
+                active: island.page === agentPage
+                onCloseRequested: root.show("idle")
+                onWantsOpen: why => {
+                    if (!["agent", "polkit", "face"].includes(root.mode))
+                        root.show("agent");
+                }
             }
 
             Page {

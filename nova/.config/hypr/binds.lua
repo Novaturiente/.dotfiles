@@ -28,6 +28,7 @@ bind(M .. " + D",              run("qs -c island ipc call island toggle spotligh
 bind(M .. " + SHIFT + D",      run(S .. "rofi/tv-edit.sh"))
 bind(M .. " + N",              run("ghostty -e nvim"))
 bind(M .. " + T",              run("qs -c island ipc call island toggle tools"))
+bind(M .. " + A",              run("qs -c island ipc call island toggle agent"))  -- nova-agent chat
 bind(M .. " + CTRL + T",       run("~/.local/bin/tv-remote"))
 bind(M .. " + E",              run("ghostty -e explorenova"))
 
