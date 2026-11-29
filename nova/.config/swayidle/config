@@ -1,3 +1,4 @@
+timeout 120 '~/.local/share/cargo/bin/nova-agent sensor idle' resume '~/.local/share/cargo/bin/nova-agent sensor active'
 timeout 300 '~/.dotfiles/scripts/lock.sh'
 timeout 600 '~/.dotfiles/scripts/wm.sh dpms off' resume '~/.dotfiles/scripts/wm.sh dpms on'
 before-sleep '~/.dotfiles/scripts/lock.sh'
