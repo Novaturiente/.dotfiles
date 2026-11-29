@@ -107,6 +107,8 @@ docker compose -p openseo-standalone -f "$A/open-seo/deploy/standalone/compose.y
 	-f "$A/open-seo/compose.npm.yaml" up -d
 (cd ~/Immich && docker compose up -d)
 # Jellyfin: Intel render node and render/video GIDs change per boot/install.
+# cache/ is not backed up; created by Docker it would be root-owned and Jellyfin (1000) crash-loops.
+mkdir -p ~/Jellyfin/cache
 (cd ~/Jellyfin && ./set-intel-render.sh && docker compose up -d)
 
 # The restored Tailscale state still serves the old Hermes ports (8642, 8767, 9119).
