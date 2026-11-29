@@ -20,7 +20,7 @@ packages = [
   "inetutils",
   "nss-mdns",
   "tcpdump",
-  "gnu-netcat",
+  "openbsd-netcat",   # repo package; gnu-netcat (AUR) fails to build
   "rsync",
   "wget",
 
