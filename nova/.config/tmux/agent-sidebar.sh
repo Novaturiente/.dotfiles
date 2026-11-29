@@ -15,7 +15,8 @@ WIDTH=12% FILES_WIDTH=18%
 # session name (@agent_name, set by novacode; "-" = none), bg count.
 # ponytail: pane whose foreground is a shell = agent exited without reporting off; hidden, not cleared
 agents() {
-	tmux list-panes -a -F '#{pane_id}	#{@agent}	#{@agent_state}	#{session_name}:#{window_index}	#{b:pane_current_path}	#{pane_current_command}	#{@agent_name}	#{@agent_bg}' |
+	# -f: skip overview.sh's _ov* sessions, which list every pane a second time.
+	tmux list-panes -a -f '#{!=:#{m:_ov*,#{session_name}},1}' -F '#{pane_id}	#{@agent}	#{@agent_state}	#{session_name}:#{window_index}	#{b:pane_current_path}	#{pane_current_command}	#{@agent_name}	#{@agent_bg}' |
 		awk -F'\t' -v OFS='\t' '
 			# Known agent not yet reported via hook (e.g. agy before its first prompt): show as idle.
 			$2 == "" && $6 ~ /^(agy|claude|codex|novacode)$/ { $2 = $6; $3 = "idle" }
@@ -67,7 +68,7 @@ projects() {
 		else
 			[ -n "${sproj[$s]}" ] || sproj[$s]=$rp
 		fi
-	done < <(tmux list-panes -a -F '#{session_name}|#{?#{@sidebar},s,p}|#{b:pane_current_path}|#{pane_current_command}|#{@agent}|#{@agent_project}|#{@agent_cwd}|#{pane_current_path}')
+	done < <(tmux list-panes -a -f '#{!=:#{m:_ov*,#{session_name}},1}' -F '#{session_name}|#{?#{@sidebar},s,p}|#{b:pane_current_path}|#{pane_current_command}|#{@agent}|#{@agent_project}|#{@agent_cwd}|#{pane_current_path}')
 }
 
 # Sessions (name, windows, project) grouped by project: groups in order of their
@@ -84,7 +85,7 @@ sessions() {
 			g=${gi[$pj]}
 		fi
 		printf '%d\t%d\t%s\t%s\t%s\n' "$g" $((i++)) "$name" "$wins" "$pj"
-	done < <(tmux list-sessions -F '#{session_name}	#{session_windows}') | sort -t$'\t' -n -k1,1 -k2,2 | cut -f3-
+	done < <(tmux list-sessions -f '#{!=:#{m:_ov*,#{session_name}},1}' -F '#{session_name}	#{session_windows}') | sort -t$'\t' -n -k1,1 -k2,2 | cut -f3-
 }
 
 goto() { tmux select-window -t "$1" \; select-pane -t "$1" \; switch-client -t "$1"; }
@@ -178,7 +179,7 @@ if [ "$1" = list ]; then
 	while IFS='|' read -r loc pid sb cmd d; do
 		[ -n "$sb" ] || [ -n "${tp[$loc]}" ] && continue
 		tp[$loc]=$pid tc[$loc]=$cmd td[$loc]=$d
-	done < <(tmux list-panes -a -F '#{session_name}:#{window_index}|#{pane_id}|#{@sidebar}|#{pane_current_command}|#{b:pane_current_path}')
+	done < <(tmux list-panes -a -f '#{!=:#{m:_ov*,#{session_name}},1}' -F '#{session_name}:#{window_index}|#{pane_id}|#{@sidebar}|#{pane_current_command}|#{b:pane_current_path}')
 	for a in "${all[@]}"; do
 		IFS=$'\t' read -r id agent state loc dir _ nm _ <<<"$a"
 		[ "$nm" = - ] || dir=$nm

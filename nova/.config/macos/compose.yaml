@@ -1,0 +1,32 @@
+# dockur macOS VM. Docs: https://github.com/dockur/macos (env vars: docs/environment.md)
+# Start: docker compose -f ~/.config/macos/compose.yaml up -d, then open http://127.0.0.1:8007
+
+name: "macos"
+volumes:
+  data: # macOS disk, at /var/lib/docker/volumes/macos_data/_data/<VERSION>/
+services:
+  macos:
+    image: dockurr/macos:master # local build: docker buildx build -t dockurr/macos:master --load 'https://github.com/dockur/macos.git#master' (release v3.12 lacks Reims GPU)
+    pull_policy: never
+    container_name: macOS
+    environment:
+      VERSION: "26" # Tahoe: last Intel macOS; Xcode 27 needs 26.6+, Reims vGPU drivers need 26.4+
+      GPU: "Y" # froze Tahoe Setup Assistant twice on the Arc iGPU (2026-11-29); retried on the finished install. Reims vGPU (Metal over Vulkan on the Arc iGPU); experimental. Set "N" and VERSION "15" if it fails
+      RAM_SIZE: "8G" # fixed: macOS has no balloon driver, so BALLOONING does nothing
+      CPU_CORES: "8" # must be 1/2/4/6/8/... (dockur cpu.sh); matches cpuset below
+      DISK_SIZE: "128G" # sparse raw file; Xcode plus simulators need ~60 GB
+    cpuset: "0-7" # the 4 P-cores (2 threads each); keeps vCPUs off the E-cores (CPUs 8-17)
+    ports:
+      - "127.0.0.1:8007:8006" # web viewer (8006 is WinApps)
+      - "127.0.0.1:5901:5900" # plain VNC
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/kvm
+      - /dev/net/tun
+      - /dev/dri # for GPU: "Y"
+      - /dev/udmabuf # Reims maps guest RAM to the GPU through it; without it high resolutions can crash the guest
+    volumes:
+      - data:/storage
+    restart: "no"
+    stop_grace_period: 2m

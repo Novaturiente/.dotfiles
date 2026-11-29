@@ -25,7 +25,8 @@ flush() {
 	f="#{pane_pid}$tab#{pane_current_path}$tab#{session_name}$tab#{window_index}$tab#{window_name}$tab#{window_active}$tab#{window_layout}$tab#{automatic-rename}$tab#{pane_index}$tab#{pane_active}$tab#{pane_current_command}$tab#{@sidebar}$tab#{@agent}$tab#{@agent_session}$tab#{@agent_cwd}$tab#{@slot}"
 	# Fails with zero sessions too. Server still answering = everything closed by
 	# hand: save an empty state. Server gone (shutdown) = keep the file.
-	if ! panes=$(tmux list-panes -a -F "$f" 2>/dev/null); then
+	# -f: overview.sh's temporary _ov* sessions are not saved.
+	if ! panes=$(tmux list-panes -a -f '#{!=:#{m:_ov*,#{session_name}},1}' -F "$f" 2>/dev/null); then
 		[ -n "$(tmux show -gqv @state-started 2>/dev/null)" ] || return 0
 		panes=''
 	fi

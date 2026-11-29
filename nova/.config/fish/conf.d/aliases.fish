@@ -48,6 +48,11 @@ alias winstart 'docker compose -f ~/.config/winapps/compose.yaml start'
 alias winstop  'docker compose -f ~/.config/winapps/compose.yaml stop'
 alias winrestart 'ssh nova@novahome docker restart windows'
 alias winsopen 'ssh nova@novahome docker start windows && winapps windows'
+# macOS VM (reims-ctl): pause freezes its QEMU scope and pushes its RAM to swap (6.8 GB -> 2.7 GB measured)
+alias macstart  'reims-ctl start tahoe'
+alias macstop   'reims-ctl stop tahoe'
+alias macpause  '~/.dotfiles/scripts/macos-vm.sh pause'
+alias macresume '~/.dotfiles/scripts/macos-vm.sh resume'
 
 # ---- claude helpers ----
 alias cld   'claude --dangerously-skip-permissions'

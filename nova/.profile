@@ -22,7 +22,6 @@ export NPM_CONFIG_CACHE="$XDG_CACHE_HOME/npm"
 # Android (SDK kept at ~/Android/Sdk; user/config data relocated)
 export ANDROID_HOME="$HOME/Android/Sdk"
 export ANDROID_USER_HOME="$XDG_DATA_HOME/android"
-export ANDROID_SDK_HOME="$XDG_DATA_HOME/android"
 export ADB_VENDOR_KEYS="$XDG_DATA_HOME/android"
 # Java (relocate ~/.java prefs dir)
 export _JAVA_OPTIONS="-Djava.util.prefs.userRoot=$XDG_CONFIG_HOME/java"

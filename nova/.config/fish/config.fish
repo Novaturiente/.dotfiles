@@ -63,7 +63,6 @@ set -gx BUN_INSTALL $XDG_DATA_HOME/bun
 set -gx NPM_CONFIG_CACHE $XDG_CACHE_HOME/npm
 set -gx ANDROID_HOME $HOME/Android/Sdk
 set -gx ANDROID_USER_HOME $XDG_DATA_HOME/android
-set -gx ANDROID_SDK_HOME $XDG_DATA_HOME/android
 set -gx ADB_VENDOR_KEYS $XDG_DATA_HOME/android
 set -gx _JAVA_OPTIONS "-Djava.util.prefs.userRoot=$XDG_CONFIG_HOME/java"
 set -gx MAVEN_OPTS "-Dmaven.repo.local=$XDG_DATA_HOME/maven/repository"

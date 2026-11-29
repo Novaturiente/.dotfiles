@@ -3,6 +3,9 @@ packages = [
   "jdk-openjdk",
   "docker",
   "docker-compose",
+  "docker-buildx", # builds dockur/macos master (Reims GPU) locally
+  "spice", # reims-vgpu's QEMU build (scripts/install-ctl.sh)
+  "vulkan-tools", # reims-vgpu: vulkaninfo for reims-ctl doctor/report
   "mysql",
   "postgresql",
   "pgvector",

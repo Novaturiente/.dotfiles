@@ -30,7 +30,8 @@ stamp() {
 # queue <window>: notes for agents outside that window, in order. Fields (tab): pane id, text.
 queue() {
 	stamp
-	tmux list-panes -a -F '#{pane_id}	#{window_id}	#{@agent_state}	#{@note_since}	#{?#{@agent_project},#{@agent_project},#{b:pane_current_path}}' |
+	# -f: skip overview.sh's _ov* sessions, which list every pane a second time.
+	tmux list-panes -a -f '#{!=:#{m:_ov*,#{session_name}},1}' -F '#{pane_id}	#{window_id}	#{@agent_state}	#{@note_since}	#{?#{@agent_project},#{@agent_project},#{b:pane_current_path}}' |
 		awk -F'\t' -v OFS='\t' -v cw="$1" '
 			$2 == cw { next }
 			$3 == "blocked" { print 0, $4, $1, "\033[38;2;243;139;168m✱\033[0m " $5 "  \033[38;2;108;112;134mwaiting\033[0m" }

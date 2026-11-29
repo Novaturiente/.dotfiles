@@ -6,7 +6,8 @@
 tab=$(printf '\t')
 seen=''
 # One line per window: active real pane wins, else its first real pane (not a sidebar or slot).
-tmux list-panes -a -F "#{session_id}$tab#{window_index}$tab#{window_id}$tab#{?#{||:#{@sidebar},#{@slot}},1,0}$tab#{pane_active}$tab#{pane_current_path}" |
+# -f: skip overview.sh's _ov* sessions, which list every pane a second time.
+tmux list-panes -a -f '#{!=:#{m:_ov*,#{session_name}},1}' -F "#{session_id}$tab#{window_index}$tab#{window_id}$tab#{?#{||:#{@sidebar},#{@slot}},1,0}$tab#{pane_active}$tab#{pane_current_path}" |
 	awk -F"$tab" -v OFS="$tab" '$4 == 0 && (!($3 in p) || $5 == 1) { p[$3] = $6; k[$3] = $1 OFS $2 }
 		END { for (w in p) print k[w], w, p[w] }' |
 	sort -t"$tab" -k1,1 -k2,2n |
