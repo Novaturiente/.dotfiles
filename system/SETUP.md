@@ -67,9 +67,9 @@ desktop lists.
 - **The media library has one copy only**: `/mnt/storage/Homeshare` (since
   2026-11-29; `~/Homeshare` is a link to it, recreated by `post-restore.sh`). It
   survives a reinstall untouched but is not backed up anywhere else.
-- **MySQL data is not backed up**: `backup-automation.sh` excludes
-  `~/Automation/mysql/data/`. Dump it before reinstalling:
-  `docker exec <mysql container> mysqldump --all-databases ...`.
+- **MySQL** is backed up as a nightly dump
+  (`home-secrets_backup/mysql/all-databases.sql.gz`), not as `mysql/data/`. The
+  last backup before the wipe must be the newest dump.
 - Run one last backup and check that it finished:
 
   ```sh
@@ -144,6 +144,9 @@ Do these in order: later steps need files from the restore.
    rsync -a $S/hermes/ ~/.hermes/
    rsync -a $S/agents/novacode/ ~/.novacode/
    rsync -a $S/agents/claude/ ~/.claude/
+   rsync -a $S/sunshine/ ~/.config/sunshine/   # paired Moonlight clients
+   rsync -a $S/home-files/ ~/   # dopbase-root.json, .secrets, .claude.json, gh/gcloud/codex logins, ~ scripts
+   rsync -a $S/Projects/ ~/Projects/   # source + .git, no node_modules/.venv: reinstall per project
    chmod 700 ~/.ssh ~/.dopbase; chmod 600 ~/.env ~/.ssh/id_*
    ```
 
@@ -185,9 +188,10 @@ Do these in order: later steps need files from the restore.
    `post-restore.sh` stops if the restore is missing. It is safe to rerun. It:
    - copies `system/novahome/home/` over `~` (the repo's `~/Automation`, `~/Immich`,
      `~/Jellyfin` config wins over the backup copy; secrets and data stay as restored),
-   - clones open-seo at the pinned commit,
-   - installs the root pieces from `~/Automation`: `cpu-power` and `panel-idle`
-     (their `install.sh`), `backup-root` script and timer, `smb.conf` (then enables
+   - clones open-seo at the pinned commit and restores its Docker volumes from
+     `home-secrets_backup/openseo/` (skipped for volumes that already exist),
+   - installs the root pieces from `~/Automation`: `cpu-power`, `panel-idle` and
+     `sunshine` (their `install.sh`), `backup-root` script and timer, `smb.conf` (then enables
      smb/nmb),
    - gives container-owned paths their owners back (`non-nova-owners.txt`),
    - links the adb key the TV trusts into `~/.android`,
@@ -201,7 +205,8 @@ Do these in order: later steps need files from the restore.
 6. **Left by hand.**
    - NPM's `letsencrypt/` folder is not backed up. Re-issue the certificates from
      the NPM UI (Cloudflare DNS-01; the token is `CLOUDFLARE_API` in `~/.env`).
-   - Restore the MySQL dump made before the reinstall.
+   - Restore the MySQL dump:
+     `gunzip -c /mnt/storage/home-secrets_backup/mysql/all-databases.sql.gz | docker exec -i mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot'`
    - `eec-redis-dev` (loopback dev Valkey on `127.0.0.1:6390`, no data) was started by
      hand with `docker run`, not compose. Start it again with the password the EEC
      project expects (in Dopbase).

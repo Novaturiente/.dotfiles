@@ -7,7 +7,7 @@ Goal: bring every service back with its data, from `/mnt/storage` alone. Written
 - `backup-automation.sh` (user `nova`, daily 00:00): `~/Automation`, `~/Immich`, `~/Jellyfin`, home secrets, the readable part of `/etc`, package and unit lists.
 - `backup-root.sh` (root, daily 23:50, **must be installed**, step 9): SSH host keys, wifi connections, Tailscale state, `crypttab`.
 
-Not backed up on purpose (the user's choice, 2026-11-25): `~/Homeshare` (media), `~/Projects`, `~/Pictures`, `~/personal`, `~/Data`, `~/Games`. Also skipped as regenerable or throwaway: `mysql/data`, `redis/data`, NPM `letsencrypt/`, Docker image/model caches.
+Not backed up on purpose (the user's choice, 2026-11-25): `~/Homeshare` (media, lives on `/mnt/storage/Homeshare` since 2026-11-29), `~/Pictures`, `~/personal`, `~/Data`, `~/Games`. Also skipped as regenerable or throwaway: `mysql/data`, `redis/data`, NPM `letsencrypt/`, Docker image/model caches.
 
 Immich photos + Postgres and OpenCloud data already live on `/mnt/storage`, so they survive a reinstall untouched.
 
@@ -75,7 +75,13 @@ rsync -a $H/DockerProjects/ ~/DockerProjects/
 rsync -a $H/dopbase/ ~/.dopbase/
 rsync -a $H/hermes/ ~/.hermes/
 rsync -a $H/agents/novacode/ ~/.novacode/;  rsync -a $H/agents/claude/ ~/.claude/
+rsync -a $H/home-files/ ~/          # dopbase-root.json, .secrets, .claude.json, gh/gcloud/codex logins, ~ scripts
+rsync -a $H/Projects/ ~/Projects/   # source + .git; reinstall deps (npm/pnpm/uv) per project
 ```
+
+- MySQL (after the `mysql` stack is up): `gunzip -c $H/mysql/all-databases.sql.gz | docker exec -i mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot'`.
+- OpenSEO volumes (before its first `compose up`): for each `$H/openseo/<vol>.tar.gz`: `docker volume create <vol>` then `docker run --rm -v <vol>:/v -v $H/openseo:/in:ro alpine tar -xzf /in/<vol>.tar.gz -C /v`.
+- Game streaming: `sudo bash ~/Automation/sunshine/install.sh` (packages, unit, polkit rule, capability).
 
 - The DB snapshots (arr, OmniRoute, Authelia, lldap, Beszel, Vaultwarden, Dopbase, Hermes, novacode memory) are already at their live paths inside those copies, as single consistent files.
 - Hermes: clone `hermes-agent` into `~/.hermes/hermes-agent`, `git checkout $(cat ~/.hermes/hermes-agent.HEAD)`, `git apply ~/.hermes/hermes-agent-local.patch`, then reinstall its node/python deps (`backup/NOTES.md`).

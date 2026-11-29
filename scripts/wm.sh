@@ -5,6 +5,7 @@
 #   wm.sh focus <id>   -> focus that window
 #   wm.sh dpms on|off  -> power monitors on/off
 #   wm.sh name         -> "hyprland" or "niri"
+#   wm.sh quit         -> end the session (log out)
 #   wm.sh output       -> "<name> <x> <y> <scale>" of the focused output (logical x/y)
 #   wm.sh focus-app <name>...  -> focus the first window whose app_id (then
 #                      title) contains a name, case-insensitive; exit 1 if none
@@ -24,7 +25,7 @@ if [[ ${1:-} == focus-app ]]; then
     exit 1
 fi
 
-usage() { echo "usage: wm.sh {focused|windows|focus <id>|focus-app <name>...|dpms on|off|name|output}" >&2; exit 2; }
+usage() { echo "usage: wm.sh {focused|windows|focus <id>|focus-app <name>...|dpms on|off|name|output|quit}" >&2; exit 2; }
 
 if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && hyprctl -j version >/dev/null 2>&1; then
     case "${1:-}" in
@@ -36,6 +37,7 @@ if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && hyprctl -j version >/dev/null 2>
         focus)   hyprctl dispatch "hl.dsp.focus({ window = 'address:$2' })" >/dev/null ;;
         dpms)    hyprctl dispatch "hl.dsp.dpms({ action = '$2' })" >/dev/null ;;
         name)    echo hyprland ;;
+        quit)    hyprctl dispatch "hl.dsp.exit()" >/dev/null ;;
         output)  hyprctl -j monitors | jq -r '.[] | select(.focused) | "\(.name) \(.x) \(.y) \(.scale)"' ;;
         *)       usage ;;
     esac
@@ -46,6 +48,7 @@ else
         focus)   niri msg action focus-window --id "$2" ;;
         dpms)    niri msg action "power-$2-monitors" ;;
         name)    echo niri ;;
+        quit)    niri msg action quit --skip-confirmation ;;
         output)  niri msg -j focused-output | jq -r '"\(.name) \(.logical.x) \(.logical.y) \(.logical.scale)"' ;;
         *)       usage ;;
     esac

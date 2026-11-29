@@ -46,6 +46,7 @@ git -C "$A/open-seo" checkout -q -f FETCH_HEAD
 # file in ~/Automation.
 sudo bash "$A/cpu-power/install.sh"   # replaces thermald, lifts the 20 W cap
 sudo bash "$A/panel-idle/install.sh"  # panel backlight off after 5 idle minutes
+sudo bash "$A/sunshine/install.sh"    # game streaming: packages, gamestream unit, polkit rule, capability
 sudo install -m 755 -o root -g root "$A/backup/backup-root.sh" /usr/local/sbin/backup-root.sh
 sudo install -m 644 "$A/backup/backup-root.service" "$A/backup/backup-root.timer" /etc/systemd/system/
 sudo install -m 644 "$A/samba/smb.conf" /etc/samba/smb.conf
@@ -90,6 +91,16 @@ systemctl --user enable --now backup-automation.timer device-watch.timer \
 for d in nginx-proxy-manager authelia 9router arr cloudflared dashboard gotify mysql \
 	omniroute opencloud qbittorrent redis vaultwarden; do
 	(cd "$A/$d" && docker compose up -d)
+done
+# OpenSEO's DB and generated secrets live in named volumes; the backup holds one tar
+# per volume. Labels let compose adopt them (and the nightly backup find them).
+for t in /mnt/storage/home-secrets_backup/openseo/*.tar.gz; do
+	[ -e "$t" ] || continue
+	v=$(basename "$t" .tar.gz)
+	docker volume inspect "$v" >/dev/null 2>&1 && continue
+	docker volume create --label com.docker.compose.project=openseo-standalone \
+		--label com.docker.compose.volume="${v#openseo-standalone_}" "$v" >/dev/null
+	docker run --rm -v "$v":/v -v "${t%/*}":/in:ro alpine tar -xzf "/in/${t##*/}" -C /v
 done
 docker compose -p openseo-standalone -f "$A/open-seo/deploy/standalone/compose.yaml" \
 	-f "$A/open-seo/compose.npm.yaml" up -d

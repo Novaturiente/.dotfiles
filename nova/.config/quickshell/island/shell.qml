@@ -306,7 +306,7 @@ ShellRoot {
     // Lock runs at once; the rest need a second press within 3 s, or a 1 s hold.
     readonly property var powerActions: [
         { icon: 0xF033E, label: "Lock", confirm: false, cmd: [Quickshell.env("HOME") + "/.dotfiles/scripts/lock.sh"] },
-        { icon: 0xF0343, label: "Log out", confirm: true, cmd: ["hyprctl", "dispatch", "hl.dsp.exit()"] },
+        { icon: 0xF0343, label: "Log out", confirm: true, cmd: ["bash", Quickshell.env("HOME") + "/.dotfiles/scripts/wm.sh", "quit"] },
         { icon: 0xF04B2, label: "Suspend", confirm: true, cmd: ["systemctl", "suspend-then-hibernate"] },
         { icon: 0xF0709, label: "Reboot", confirm: true, cmd: ["systemctl", "reboot"] },
         { icon: 0xF0425, label: "Shut down", confirm: true, cmd: ["systemctl", "poweroff"] }

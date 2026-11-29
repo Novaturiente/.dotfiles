@@ -1,5 +1,5 @@
 # On-demand game-streaming session: gamescope + Lutris as nova on tty1 (seat0).
-# Installed to /etc/systemd/system/ by ~/Data/sunshine-session-sudo.sh; not enabled.
+# Installed to /etc/systemd/system/ by ~/Automation/sunshine/install.sh; not enabled.
 # Start/stop with ~/Automation/sunshine/game.sh (polkit lets nova do it without sudo).
 [Unit]
 Description=Game streaming session (gamescope + Lutris on tty1)

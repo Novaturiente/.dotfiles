@@ -381,4 +381,52 @@ else
     log "ERROR: could not save hermes-agent local patch"
 fi
 
+# Added 2026-11-29 before the OS reinstall. All under home-secrets_backup/ (samba-vetoed):
+# project repos and the files below hold .env files, keys and logins.
+HS=/mnt/storage/home-secrets_backup
+
+# ~/Projects: source and git history (unpushed commits, uncommitted work), not
+# dependencies or build output. google-cloud-sdk is a reinstallable download.
+run_backup /home/nova/Projects/ "$HS/Projects/" \
+    --exclude='node_modules/' --exclude='.venv/' --exclude='venv/' --exclude='__pycache__/' \
+    --exclude='.next/' --exclude='.turbo/' --exclude='.astro/' --exclude='.cache/' \
+    --exclude='target/' --exclude='dist/' --exclude='/google-cloud-sdk/'
+
+# Loose secrets, logins and scripts in ~ (paths kept relative to ~; restore with
+# rsync -a home-files/ ~/). A listed file that no longer exists gives exit 23 (warning).
+run_backup /home/nova/ "$HS/home-files/" -r --files-from=<(printf '%s\n' \
+    dopbase-root.json .secrets/ .claude.json .config/gh/ .config/gcloud/ .boto \
+    .codex/auth.json .codex/config.toml hermes-setup/ \
+    game-mode.sh gamemon.sh gamescope-watchdog.sh lutris.sh monitor_coolify.py \
+    setup-battery-limit.sh parity-remove.sh unclamp-test.sh)
+
+# MySQL: mysql/data/ is excluded above (container-owned, live), so take a logical
+# dump instead. Written to .tmp first so a failed dump never replaces the last good one.
+mkdir -p "$HS/mysql"
+if (umask 077; docker exec mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --all-databases --single-transaction --routines --events --triggers' 2>>"$LOG_FILE" | gzip > "$HS/mysql/all-databases.sql.gz.tmp"); then
+    mv "$HS/mysql/all-databases.sql.gz.tmp" "$HS/mysql/all-databases.sql.gz"
+    log "MySQL dump OK ($(du -h "$HS/mysql/all-databases.sql.gz" | cut -f1))"
+else
+    rm -f "$HS/mysql/all-databases.sql.gz.tmp"
+    log "ERROR: MySQL dump failed"
+fi
+
+# OpenSEO keeps its DB and generated secrets in named Docker volumes (under
+# /var/lib/docker, lost on reinstall). Stop the stack for a consistent copy, tar
+# each volume, start it again. Restore: system/SETUP.md in the dotfiles repo.
+mkdir -p "$HS/openseo"
+OPENSEO_RUNNING=$(docker ps -q --filter label=com.docker.compose.project=openseo-standalone)
+# shellcheck disable=SC2086
+[ -z "$OPENSEO_RUNNING" ] || docker stop $OPENSEO_RUNNING >/dev/null
+for v in $(docker volume ls -q --filter label=com.docker.compose.project=openseo-standalone); do
+    if docker run --rm -v "$v":/v:ro -v "$HS/openseo":/out alpine \
+            sh -c "umask 077; tar -czf /out/$v.tar.gz.tmp -C /v . && mv /out/$v.tar.gz.tmp /out/$v.tar.gz" 2>&1 | tee -a "$LOG_FILE"; then
+        log "OpenSEO volume $v OK"
+    else
+        log "ERROR: OpenSEO volume $v backup failed"
+    fi
+done
+# shellcheck disable=SC2086
+[ -z "$OPENSEO_RUNNING" ] || docker start $OPENSEO_RUNNING >/dev/null
+
 log "=== Backup completed successfully at $(date) ==="
