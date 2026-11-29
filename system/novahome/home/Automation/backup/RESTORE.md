@@ -93,7 +93,20 @@ rsync -a $H/Projects/ ~/Projects/   # source + .git; reinstall deps (npm/pnpm/uv
 1. `loginctl enable-linger nova`, `systemctl --user daemon-reload`.
 2. Docker stacks: `docker compose up -d` in each of `~/Automation/{nginx-proxy-manager,authelia,vaultwarden,arr,qbittorrent,gotify,dashboard,omniroute,9router,opencloud,mysql,redis}` and `~/Immich`, `~/Jellyfin`. Start NPM first (others join its network). Immich and OpenCloud refuse to start unless `/mnt/storage` is really mounted.
 3. User units: enable everything in `$S/enabled-user-units.txt` (`systemctl --user enable --now <unit>`), including `backup-automation.timer`, `dopbase.service`, the `hermes-*` units.
-4. NPM certificates were not backed up: in NPM, request the wildcard `*.novarch.site` cert again (DNS-01, Cloudflare token = `CLOUDFLARE_API` in `~/.env`) and attach it to the hosts.
+4. NPM certificates were not backed up, and until `live/npm-1` exists nginx refuses to load, so every host is down. `post-restore.sh` reissues cert 1 in place when it is missing; by hand, no admin login needed (the Cloudflare credential is in NPM's DB; done this way 2026-11-29):
+   ```
+   cd ~/Automation/nginx-proxy-manager
+   docker run --rm --user 0:0 -v $PWD/data:/data keinos/sqlite3 sqlite3 /data/database.sqlite \
+     "select json_extract(meta,'\$.dns_provider_credentials') from certificate where id=1" |
+     docker exec -i nginx-proxy-manager sh -c 'mkdir -p /etc/letsencrypt/credentials && umask 077 && cat > /etc/letsencrypt/credentials/credentials-1'
+   docker exec nginx-proxy-manager certbot certonly --config /etc/letsencrypt.ini --work-dir /tmp/letsencrypt-lib \
+     --logs-dir /tmp/letsencrypt-log --cert-name npm-1 --agree-tos --authenticator dns-cloudflare \
+     --domains '*.novarch.site,novarch.site' --dns-cloudflare-credentials /etc/letsencrypt/credentials/credentials-1 \
+     --dns-cloudflare-propagation-seconds 30
+   docker exec nginx-proxy-manager nginx -s reload
+   ```
+5. `~/.local/bin` links into uv tools: `uv tool install oci-cli` (home-ip-watchdog fails without `oci`), plus any other `find ~/.local/bin -xtype l`.
+6. MySQL: import the dump (section 4) once the `mysql` container is healthy. `post-restore.sh` does this once, when only the compose/init databases exist.
 
 ## 6. Reinstall the root backup job
 

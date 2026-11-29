@@ -146,6 +146,7 @@ Do these in order: later steps need files from the restore.
    rsync -a $S/agents/claude/ ~/.claude/
    rsync -a $S/home-files/ ~/   # dopbase-root.json, .secrets, .claude.json, gh/gcloud/codex logins, ~ scripts
    rsync -a $S/Projects/ ~/Projects/   # source + .git, no node_modules/.venv: reinstall per project
+   rsync -a $S/DockerProjects/ ~/DockerProjects/
    chmod 700 ~/.ssh ~/.dopbase; chmod 600 ~/.env ~/.ssh/id_*
    ```
 
@@ -193,13 +194,13 @@ Do these in order: later steps need files from the restore.
    - links and enables the user units and timers, and disables the old desktop and
      audio units the restore brings back (DMS, ydotool, speaker volume),
    - starts every Docker stack (`nginx-proxy-manager` first: others join its network);
-     Jellyfin after `set-intel-render.sh` (render node and render/video GIDs).
+     Jellyfin after `set-intel-render.sh` (render node and render/video GIDs), with
+     `~/Jellyfin/cache` created first (not backed up; root-owned it crash-loops Jellyfin),
+   - re-issues NPM's wildcard cert in place when `live/npm-1` is missing
+     (`letsencrypt/` is not backed up; without the cert nginx serves no host),
+   - loads the MySQL dump once, when only the compose/init databases exist.
 
 5. **Left by hand.**
-   - NPM's `letsencrypt/` folder is not backed up. Re-issue the certificates from
-     the NPM UI (Cloudflare DNS-01; the token is `CLOUDFLARE_API` in `~/.env`).
-   - Restore the MySQL dump:
-     `gunzip -c /mnt/storage/home-secrets_backup/mysql/all-databases.sql.gz | docker exec -i mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot'`
    - `eec-redis-dev` (loopback dev Valkey on `127.0.0.1:6390`, no data) was started by
      hand with `docker run`, not compose. Start it again with the password the EEC
      project expects (in Dopbase).

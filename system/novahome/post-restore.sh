@@ -111,7 +111,33 @@ docker compose -p openseo-standalone -f "$A/open-seo/deploy/standalone/compose.y
 mkdir -p ~/Jellyfin/cache
 (cd ~/Jellyfin && ./set-intel-render.sh && docker compose up -d)
 
+# NPM's letsencrypt/ is not backed up, and nginx loads no host at all while cert 1 is
+# missing. Re-issue it in place with NPM's own certbot; the Cloudflare credential is
+# kept in NPM's DB, so no admin login is needed.
+if ! docker exec nginx-proxy-manager test -e /etc/letsencrypt/live/npm-1/fullchain.pem; then
+	docker run --rm --user 0:0 -v "$A/nginx-proxy-manager/data":/data keinos/sqlite3 \
+		sqlite3 /data/database.sqlite \
+		"select json_extract(meta,'\$.dns_provider_credentials') from certificate where id=1" |
+		docker exec -i nginx-proxy-manager sh -c 'mkdir -p /etc/letsencrypt/credentials &&
+			umask 077 && cat >/etc/letsencrypt/credentials/credentials-1'
+	docker exec nginx-proxy-manager certbot certonly --config /etc/letsencrypt.ini \
+		--work-dir /tmp/letsencrypt-lib --logs-dir /tmp/letsencrypt-log --cert-name npm-1 \
+		--agree-tos --authenticator dns-cloudflare --domains '*.novarch.site,novarch.site' \
+		--dns-cloudflare-credentials /etc/letsencrypt/credentials/credentials-1 \
+		--dns-cloudflare-propagation-seconds 30
+	docker exec nginx-proxy-manager nginx -s reload
+fi
+
+# MySQL comes back as a dump, not as data/. Load it once: a fresh data/ holds only the
+# databases compose and init/ create (MYSQL_DATABASE, lms-practice).
+until [ "$(docker inspect -f '{{.State.Health.Status}}' mysql)" = healthy ]; do sleep 3; done
+my() { docker exec -i mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot "$@"' sh "$@"; }
+extra=$(my -N -e "select count(*) from information_schema.schemata where schema_name not in
+	('information_schema','performance_schema','sys','mysql','lms-practice', database())" \
+	"$(grep '^MYSQL_DATABASE=' "$A/mysql/.env" | cut -d= -f2)")
+[ "$extra" = 0 ] && gunzip -c /mnt/storage/home-secrets_backup/mysql/all-databases.sql.gz | my
+
 # The restored Tailscale state still serves the old Hermes ports (8642, 8767, 9119).
 sudo tailscale serve reset
 
-echo "Done. Left by hand: NPM certificates, MySQL dump (system/SETUP.md)."
+echo "Done. Left by hand: see system/SETUP.md, 'Left by hand'."
