@@ -142,7 +142,6 @@ Do these in order: later steps need files from the restore.
    rsync -a $S/local-bin/ ~/.local/bin/
    mkdir -p ~/.docker; cp -a $S/docker/config.json ~/.docker/
    rsync -a $S/dopbase/ ~/.dopbase/
-   rsync -a $S/hermes/ ~/.hermes/
    rsync -a $S/agents/novacode/ ~/.novacode/
    rsync -a $S/agents/claude/ ~/.claude/
    rsync -a $S/home-files/ ~/   # dopbase-root.json, .secrets, .claude.json, gh/gcloud/codex logins, ~ scripts
@@ -151,15 +150,17 @@ Do these in order: later steps need files from the restore.
    ```
 
    The SQLite snapshots (Vaultwarden, OmniRoute, arr, Authelia, lldap, Beszel, Gotify,
-   NPM, 9router, Dopbase, Hermes, novacode memory, the Telegram session) sit at the
+   NPM, 9router, Dopbase, novacode memory, the Telegram session) sit at the
    paths the apps expect, so the copies above put them back in place. Full list and
    reasons: `~/Automation/backup/RESTORE.md`.
 
    `~/.local/bin` comes back with links to tools that are not backed up. Reinstall
-   them: uv tools (`oci-cli`, `yt-dlp`, `skillevaluator`), bun, codex, pi, codegraph,
-   and the Hermes node tree (`agent-browser`, `omniroute` CLI). agent-browser then
-   needs its browser: `agent-browser install`. Headed mode runs it under Xvfb
-   (`xvfb-run agent-browser --headed ...`).
+   them: uv tools (`oci-cli`, `yt-dlp`, `skillevaluator`), bun, codex, pi, codegraph.
+   Delete the old Hermes links (`node`, `npm`, `npx`, `hermes*`, `omniroute*`,
+   `searchconsole-mcp`): they point into `~/.hermes/node` and shadow the system node.
+   agent-browser goes into `~/.local` with the system npm, then fetches its browser:
+   `npm install -g --prefix ~/.local agent-browser && agent-browser install`.
+   Headed mode runs it under Xvfb (`xvfb-run -a agent-browser --headed ...`).
 
 3. **novacode packages**, pinned by the restored lock file:
 
@@ -170,16 +171,8 @@ Do these in order: later steps need files from the restore.
 
    Then `novacode login claude` if the restored login has expired.
 
-4. **Hermes Agent.** The checkout is not backed up, only its base commit and local
-   patch. Clone the hermes-agent repo into `~/.hermes/hermes-agent`, then:
-
-   ```sh
-   cd ~/.hermes/hermes-agent
-   git checkout "$(cat ../hermes-agent.HEAD)"
-   git apply ../hermes-agent-local.patch
-   ```
-
-5. **Stage 2: services.**
+4. **Stage 2: services.** (Hermes is retired: agents run in tmux. Its data stays in
+   `home-secrets_backup/hermes/` and is not restored.)
 
    ```sh
    ~/.dotfiles/system/setup.sh novahome --post
@@ -200,10 +193,9 @@ Do these in order: later steps need files from the restore.
    - links and enables the user units and timers, and disables the old desktop and
      audio units the restore brings back (DMS, ydotool, speaker volume),
    - starts every Docker stack (`nginx-proxy-manager` first: others join its network);
-     Jellyfin after `set-intel-render.sh` (render node and render/video GIDs),
-   - sets up `tailscale serve` for the three Hermes ports.
+     Jellyfin after `set-intel-render.sh` (render node and render/video GIDs).
 
-6. **Left by hand.**
+5. **Left by hand.**
    - NPM's `letsencrypt/` folder is not backed up. Re-issue the certificates from
      the NPM UI (Cloudflare DNS-01; the token is `CLOUDFLARE_API` in `~/.env`).
    - Restore the MySQL dump:

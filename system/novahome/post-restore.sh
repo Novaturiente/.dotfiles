@@ -61,8 +61,8 @@ ln -sf "$A/tv-watch/adbkey.pub" ~/.android/adbkey.pub
 # Python env for the Telegram bot (backups skip .venv).
 (cd "$A/telegram-file-bot" && uv sync)
 
-# User units: link the ones that live in ~/Automation (the Hermes, tmux and
-# telegram-file-bot units are real files from the restore), then enable them.
+# User units: link the ones that live in ~/Automation (the tmux and telegram-file-bot
+# units are real files from the restore), then enable them.
 mkdir -p ~/.config/systemd/user
 for d in backup docker-auto-update dopbase home-ip-watchdog lms-routing-watch mail-watch \
 	network-watch telegram-file-bot tv-watch weekly-cleanup; do
@@ -74,9 +74,11 @@ for d in backup docker-auto-update dopbase home-ip-watchdog lms-routing-watch ma
 done
 systemctl --user daemon-reload
 # The restored unit folder also holds the old desktop/audio units (DMS bar, ydotool,
-# speaker volume); their packages are gone on a headless install.
+# speaker volume) and the retired Hermes agent (agents run in tmux now).
 systemctl --user disable dms.service ydotool.service speaker-volume-zero.service \
-	wireplumber.service 2>/dev/null || true
+	wireplumber.service hermes-gateway.service hermes-relay.service \
+	hermes-dashboard.service 2>/dev/null || true
+rm -f ~/.config/systemd/user/hermes-*.service
 find ~/.config/systemd/user -xtype l -delete
 systemctl --user daemon-reload
 systemctl --user enable --now backup-automation.timer device-watch.timer \
@@ -84,7 +86,7 @@ systemctl --user enable --now backup-automation.timer device-watch.timer \
 	lms-routing-watch.timer mail-watch.timer media-scan.timer media-torrent-import.timer \
 	media-torrent-import.path weekly-cleanup.timer dopbase.service \
 	telegram-file-bot.service tmux.service tv-watch.service tv-mpris.service \
-	kdeconnect.service hermes-gateway.service hermes-relay.service hermes-dashboard.service
+	kdeconnect.service
 
 # Docker stacks. nginx-proxy-manager's network first: other stacks join it.
 for d in nginx-proxy-manager authelia 9router arr cloudflared dashboard gotify mysql \
@@ -107,7 +109,7 @@ docker compose -p openseo-standalone -f "$A/open-seo/deploy/standalone/compose.y
 # Jellyfin: Intel render node and render/video GIDs change per boot/install.
 (cd ~/Jellyfin && ./set-intel-render.sh && docker compose up -d)
 
-# Hermes units bind loopback only; tailscale serve adds TLS on the tailnet name.
-for p in 8642 8767 9119; do sudo tailscale serve --bg --https=$p http://127.0.0.1:$p; done
+# The restored Tailscale state still serves the old Hermes ports (8642, 8767, 9119).
+sudo tailscale serve reset
 
-echo "Done. Left by hand: NPM certificates, MySQL dump, Hermes checkout (system/SETUP.md)."
+echo "Done. Left by hand: NPM certificates, MySQL dump (system/SETUP.md)."
