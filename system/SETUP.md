@@ -113,9 +113,10 @@ Do these in order: later steps need files from the restore.
 
    ```sh
    R=/mnt/storage/home-secrets_backup/system/root-only
-   sudo cp -a $R/ssh/ssh_host_* /etc/ssh/ && sudo systemctl restart sshd
+   # root-only/ is mode 700: globs must expand in a root shell, not nova's
+   sudo sh -c "cp -a $R/ssh/ssh_host_* /etc/ssh/" && sudo systemctl restart sshd
    sudo cp -a $R/NetworkManager-system-connections/. /etc/NetworkManager/system-connections/
-   sudo chmod 600 /etc/NetworkManager/system-connections/*; sudo nmcli connection reload
+   sudo sh -c 'chmod 600 /etc/NetworkManager/system-connections/*'; sudo nmcli connection reload
    sudo systemctl stop tailscaled; sudo cp -a $R/tailscale/. /var/lib/tailscale/; sudo systemctl start tailscaled
    tailscale ip -4   # want 100.88.215.101; only if it is logged out: sudo tailscale up
    ```
