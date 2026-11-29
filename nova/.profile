@@ -40,6 +40,10 @@ export QT_SELECT=qt6
 
 [ -f ~/.env ] && set -a && source ~/.env && set +a
 
+# novahome hosts the Dopbase server: client and server share ~/.dopbase there, so
+# `dopbase client connect` refuses and the client would default to localhost:8840.
+[ "$(cat /etc/hostname 2>/dev/null)" = novahome ] && export DOPBASE_URL=https://dopbase.novarch.site
+
 export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
 export __GLX_VENDOR_LIBRARY_NAME=mesa
 
