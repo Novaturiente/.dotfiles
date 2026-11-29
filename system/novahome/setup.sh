@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # First-boot setup for novahome, the headless home server (Acer Aspire A515-57G).
 # Run as nova (not root) on a fresh CachyOS install with no desktop, after cloning
-# this repo to ~/.dotfiles. The laptop's setup is ../setup.sh; this one installs
-# no desktop, window manager, fonts or audio stack.
+# this repo to ~/.dotfiles. Started by `system/setup.sh novahome`. The laptop's setup
+# is ../novarch/setup.sh; this one installs no desktop, window manager, fonts or audio
+# stack. Stage 2 (services, after the restore) is post-restore.sh.
 cd ~/.dotfiles || exit 1
 HERE=system/novahome
 
@@ -48,14 +49,18 @@ grep -q d2a5667d-1120-49a6-8ce1-4018633fe64a /etc/fstab ||
 
 # Dotfiles: same shell, tmux and neovim setup as the laptop. Desktop app configs come
 # along as inert links. Skipped: .novacode (novahome has its own AGENTS.md, restored
-# from backup) and systemd user units (the laptop's are desktop-session units; the
-# server's live in ~/Automation).
+# from backup), systemd user units (the laptop's are desktop-session units; the
+# server's live in ~/Automation) and kdeconnect (the laptop's device identity; the
+# server's comes back with the restore) and quickshell (desktop shell). --no-folding links files, never whole
+# folders, so the restore's extra files (fish conf.d, ...) land in real folders
+# instead of the repo.
 mkdir -p ~/.config/systemd/user ~/.novacode
 # The installer's skeleton files would make stow refuse; keep them aside.
 for f in .zshrc .profile .zprofile .tmux.conf .gitconfig; do
 	[ -f ~/"$f" ] && [ ! -L ~/"$f" ] && mv ~/"$f" ~/"$f.pre-stow"
 done
-stow -d ~/.dotfiles -t ~ --ignore='\.novacode' --ignore='systemd' nova || exit 1
+stow -d ~/.dotfiles -t ~ --no-folding --ignore='\.novacode' --ignore='systemd' \
+	--ignore='kdeconnect' --ignore='quickshell' nova || exit 1
 
 # novacode: binary only. Its config and package lock come back with the
 # home-secrets_backup/agents/novacode restore (see the list at the bottom).
@@ -95,6 +100,6 @@ sudo systemctl enable ufw.service
 # nvidia-pm.conf and the cmdline change need a new initramfs and limine.conf.
 sudo limine-mkinitcpio
 
-# NOT automated: restore from /mnt/storage, Tailscale, Samba, TV services and
-# more. Steps in system/SETUP.md ("novahome: after setup.sh").
+# Next: `sudo tailscale up`, restore from /mnt/storage, then
+# `system/setup.sh novahome --post`. Steps in system/SETUP.md ("novahome: after setup.sh").
 sudo reboot

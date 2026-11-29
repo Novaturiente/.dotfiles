@@ -1,0 +1,12 @@
+[Unit]
+Description=Scan media libraries + staging and identify new movies/series
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=nova
+WorkingDirectory=/home/nova/Automation/telegram-file-bot
+ExecStart=/home/nova/.local/bin/uv run python scan_library.py
+StandardOutput=journal
+StandardError=journal

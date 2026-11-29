@@ -1,0 +1,12 @@
+// Let nova start/stop/restart gamestream.service without sudo (used by game.sh over SSH).
+// Installed to /etc/polkit-1/rules.d/ by ~/Data/sunshine-session-sudo.sh.
+polkit.addRule(function (action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" &&
+        action.lookup("unit") == "gamestream.service" &&
+        subject.user == "nova") {
+        var verb = action.lookup("verb");
+        if (verb == "start" || verb == "stop" || verb == "restart") {
+            return polkit.Result.YES;
+        }
+    }
+});

@@ -1,0 +1,55 @@
+services:
+  jellyfin:
+    image: jellyfin/jellyfin
+    container_name: jellyfin
+    # Optional - specify the uid and gid you would like Jellyfin to use instead of root
+    user: 1000:1000
+    # Hardware transcoding: expose ONLY the Intel iGPU (PCI 0000:00:02.0).
+    # INTEL_RENDER is written to .env by ./set-intel-render.sh, which resolves
+    # the node by PCI address. It is mapped to the SAME path inside the
+    # container on purpose: libva resolves the VA driver by looking the path's
+    # basename up in /sys/class/drm/ (the container shares the host sysfs), so
+    # renaming the node - e.g. intel-render -> renderD128 when the real Intel
+    # minor is 129 - makes libva read the NVIDIA card's sysfs entry and fail
+    # with "Cannot open a VA display from DRM device". Render-node numbers are
+    # assigned in probe order at boot, so re-run set-intel-render.sh if they
+    # swap. encoding.xml is pinned to the same path by that script.
+    devices:
+      - ${INTEL_RENDER:?run ./set-intel-render.sh first}:${INTEL_RENDER:?}
+    group_add:   # host GIDs, written to .env by ./set-intel-render.sh
+      - "${RENDER_GID:?run ./set-intel-render.sh first}"
+      - "${VIDEO_GID:?run ./set-intel-render.sh first}"
+    ports:
+      - 8096:8096/tcp
+      - 7359:7359/udp
+    volumes:
+      - ./config:/config
+      - ./cache:/cache
+      - type: bind
+        source: /home/nova/Homeshare
+        target: /media
+      # - type: bind
+      #   source: /path/to/media2
+      #   target: /media2
+      #   read_only: true
+      # Optional - extra fonts to be used during transcoding with subtitle burn-in
+      # - type: bind
+      #   source: /path/to/fonts
+      #   target: /usr/local/share/fonts/custom
+      #   read_only: true
+    restart: 'unless-stopped'
+    # Optional - alternative address used for autodiscovery
+    # environment:
+      # - JELLYFIN_PublishedServerUrl=http://example.com
+      # Optional - may be necessary for docker healthcheck to pass if running in host network mode
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    # npm: reach lldap:3890 for the LDAP Authentication plugin (SSO password, ~/Automation/authelia)
+    networks:
+      - default
+      - npm
+
+networks:
+  npm:
+    external: true
+    name: nginx-proxy-manager_default

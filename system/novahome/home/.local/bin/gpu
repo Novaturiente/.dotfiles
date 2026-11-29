@@ -1,0 +1,32 @@
+#!/bin/bash
+# Toggle the NVIDIA dGPU (RTX 2050, PCI 0000:01:00.0).
+#   gpu off     unload driver, remove card from PCI bus (firmware powers it down)
+#   gpu on      rescan PCI bus, load driver
+#   gpu status  show state WITHOUT waking the card (no lspci / nvidia-smi)
+# Game with:  gpu on && prime-run lutris
+set -e
+DEV=/sys/bus/pci/devices/0000:01:00.0
+
+case "$1" in
+  off|on) [ "$(id -u)" = 0 ] || exec sudo "$0" "$@" ;;
+esac
+
+case "$1" in
+  off)
+    systemctl stop nvidia-powerd 2>/dev/null || true
+    if lsmod | grep -q '^nvidia '; then
+      modprobe -r nvidia_drm nvidia_modeset nvidia_uvm nvidia || { echo "driver busy, close the game first:"; fuser -v /dev/nvidia* 2>&1; exit 1; }
+    fi
+    [ -e "$DEV" ] && echo 1 > "$DEV/remove"
+    echo "dGPU off" ;;
+  on)
+    echo 1 > /sys/bus/pci/rescan
+    modprobe nvidia_drm modeset=1
+    modprobe nvidia_uvm
+    systemctl start nvidia-powerd 2>/dev/null || true
+    echo "dGPU on: run games with  prime-run lutris" ;;
+  status)
+    if [ -e "$DEV" ]; then echo "on PCI bus, power: $(cat $DEV/power/runtime_status)"; else echo "removed (off)"; fi
+    lsmod | grep -q '^nvidia ' && echo "driver loaded" || echo "driver not loaded" ;;
+  *) echo "usage: gpu on|off|status"; exit 2 ;;
+esac

@@ -1,0 +1,195 @@
+# Two groups with hidden headers (see settings.yaml): live cards with stats, then plain launcher tiles.
+# Keep every card in a group the same kind, so the grids stay even.
+# Widget URLs use container names on the NPM network; href is what the browser opens.
+- Live:
+    - Jellyfin:
+        icon: jellyfin.png
+        description: Movies & shows
+        href: https://jellyfin.novarch.site
+        server: novahome
+        container: jellyfin
+        widget:
+          type: jellyfin
+          url: http://jellyfin:8096
+          key: "{{HOMEPAGE_VAR_JELLYFIN_KEY}}"
+          version: 2 # this Jellyfin rejects the old X-Emby-Token header
+          enableBlocks: true
+          enableNowPlaying: false # its extra rows made this card taller than the rest
+    - Sonarr:
+        icon: sonarr.png
+        description: TV series
+        href: https://sonarr.novarch.site
+        server: novahome
+        container: sonarr
+        widget:
+          type: sonarr
+          url: http://sonarr:8989
+          key: "{{HOMEPAGE_VAR_SONARR_KEY}}"
+    - Radarr:
+        icon: radarr.png
+        description: Movies
+        href: https://radarr.novarch.site
+        server: novahome
+        container: radarr
+        widget:
+          type: radarr
+          url: http://radarr:7878
+          key: "{{HOMEPAGE_VAR_RADARR_KEY}}"
+    - Prowlarr:
+        icon: prowlarr.png
+        description: Indexers
+        href: https://prowlarr.novarch.site
+        server: novahome
+        container: prowlarr
+        widget:
+          type: prowlarr
+          url: http://prowlarr:9696
+          key: "{{HOMEPAGE_VAR_PROWLARR_KEY}}"
+    - qBittorrent:
+        icon: qbittorrent.png
+        description: Torrents
+        href: https://qbit.novarch.site
+        server: novahome
+        container: qbittorrent
+        widget:
+          type: qbittorrent
+          url: http://qbittorrent:8090 # NPM subnet is in qBittorrent's auth whitelist
+          username: ""
+          password: ""
+    - Beszel:
+        icon: beszel.png
+        description: Resource history
+        href: https://beszel.novarch.site
+        server: novahome
+        container: beszel
+        widget:
+          type: beszel
+          url: http://beszel:8090
+          username: nova@novarch.site
+          password: "{{HOMEPAGE_VAR_BESZEL_PASSWORD}}"
+          version: 2 # PocketBase superuser auth (needs a Beszel superuser, not a normal user)
+          systemId: 085h00ecfe44gna # Beszel record id of the novahome system
+
+- Apps:
+    - Immich:
+        icon: immich.png
+        description: Photos & videos
+        href: https://immich.novarch.site
+        server: novahome
+        container: immich_server
+    - OmniArr:
+        icon: mdi-movie-search-outline
+        description: Search & request
+        href: https://omniarr.novarch.site
+        server: novahome
+        container: omniarr
+    - OpenCloud:
+        icon: sh-opencloud.svg
+        description: Files
+        href: https://cloud.novarch.site
+        server: novahome
+        container: opencloud
+    - Hermes:
+        icon: mdi-robot-outline
+        description: AI agent (tailnet only)
+        href: https://novahome.tail9d0106.ts.net:9119
+    - Vaultwarden:
+        icon: vaultwarden.png
+        description: Passwords
+        href: https://vault.novarch.site
+        server: novahome
+        container: vaultwarden
+    - Gotify:
+        icon: gotify.png
+        description: Push alerts
+        href: https://gotify.novarch.site
+        server: novahome
+        container: gotify
+    - Nginx Proxy Manager:
+        icon: nginx-proxy-manager.png
+        description: Reverse proxy
+        href: https://npm.novarch.site
+        server: novahome
+        container: nginx-proxy-manager
+    - Users (lldap):
+        icon: mdi-account-group-outline
+        description: SSO users
+        href: https://users.novarch.site
+        server: novahome
+        container: lldap
+    - Authelia:
+        icon: authelia.png
+        description: Sign-in & passkeys
+        href: https://auth.novarch.site
+        server: novahome
+        container: authelia
+
+# Two feed panels side by side, both read from Gotify with the read-only "Homepage" client token.
+# Mail items carry their web-inbox link in Gotify extras (set by mcp-email/mail-notify).
+- Feeds:
+    - Mail:
+        - Work Gmail:
+            icon: si-gmail
+            description: eecglobal.dev@gmail.com
+            href: https://mail.google.com/mail/?authuser=eecglobal.dev@gmail.com#inbox
+            widget:
+              type: customapi
+              url: http://mail-feed:8080/mail-action/items/work-gmail # mail-feed container, fed by ~/Automation/mcp-email/mail-notify
+              refreshInterval: 15000
+              display: dynamic-list
+              mappings:
+                items: items
+                name: title
+                label: date
+                format: relativeDate
+                limit: 4
+                target: "https://home.novarch.site/mail-action/open/{id}" # opens the mail and removes the item
+        - Work EEC:
+            icon: mdi-briefcase-outline
+            description: development@eecglobal.com
+            widget:
+              type: customapi
+              url: http://mail-feed:8080/mail-action/items/work-eec # mail-feed container, fed by ~/Automation/mcp-email/mail-notify
+              refreshInterval: 15000
+              display: dynamic-list
+              mappings:
+                items: items
+                name: title
+                label: date
+                format: relativeDate
+                limit: 4
+                target: "https://home.novarch.site/mail-action/open/{id}" # opens the mail and removes the item
+        - Personal Gmail:
+            icon: mdi-account-heart-outline
+            description: Personal
+            widget:
+              type: customapi
+              url: http://mail-feed:8080/mail-action/items/personal-gmail # mail-feed container, fed by ~/Automation/mcp-email/mail-notify
+              refreshInterval: 15000
+              display: dynamic-list
+              mappings:
+                items: items
+                name: title
+                label: date
+                format: relativeDate
+                limit: 4
+                target: "https://home.novarch.site/mail-action/open/{id}" # opens the mail and removes the item
+    - Alerts:
+        - Notifications:
+            icon: gotify.png
+            description: Latest Gotify alerts
+            href: https://gotify.novarch.site
+            widget:
+              type: customapi
+              url: http://172.17.0.1:8088/message?limit=12
+              headers:
+                X-Gotify-Key: "{{HOMEPAGE_VAR_GOTIFY_CLIENT}}"
+              refreshInterval: 60000
+              display: dynamic-list
+              mappings:
+                items: messages
+                name: title
+                label: date
+                format: relativeDate
+                limit: 8 # about the height of the three Mail cards beside it
+                target: "{extras.client::notification.click.url}"

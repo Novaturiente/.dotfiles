@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch the qBittorrent completion queue and trigger imports
+
+[Path]
+PathModified=/home/nova/Automation/qbittorrent/config/scan-queue.txt
+Unit=media-torrent-import.service
+
+[Install]
+WantedBy=paths.target

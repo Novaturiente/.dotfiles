@@ -1,0 +1,36 @@
+services:
+  opencloud:
+    image: opencloudeu/opencloud-rolling:7.5.0
+    container_name: opencloud
+    user: "1000:1000"
+    entrypoint: ["/bin/sh"]
+    # `opencloud init` writes config + random secrets on first boot and fails
+    # afterwards because the config already exists, hence the `|| true`.
+    command: ["-c", "opencloud init || true; opencloud server"]
+    environment:
+      OC_URL: https://cloud.novarch.site
+      # NPM terminates TLS; the hop from NPM to here is plain HTTP on the
+      # shared docker network, so no cert and no host port are involved.
+      PROXY_TLS: "false"
+      OC_INSECURE: "false"
+      PROXY_HTTP_ADDR: "0.0.0.0:9200"
+      IDM_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD}
+      IDM_CREATE_DEMO_USERS: "false"
+      OC_LOG_LEVEL: info
+      OC_DEFAULT_LANGUAGE: en
+    volumes:
+      - /mnt/storage/opencloud/config:/etc/opencloud
+      - /mnt/storage/opencloud/data:/var/lib/opencloud
+    ports:
+      # loopback only, for curl checks from the host
+      - "127.0.0.1:9200:9200"
+    networks:
+      - npm
+    logging:
+      driver: local
+    restart: always
+
+networks:
+  npm:
+    external: true
+    name: nginx-proxy-manager_default

@@ -1,0 +1,32 @@
+services:
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Asia/Kolkata
+      - WEBUI_PORT=8090
+      - TORRENTING_PORT=28352            # keep the existing BT port
+      - DOCKER_MODS=ghcr.io/gabe565/linuxserver-mod-vuetorrent
+    volumes:
+      - ./config:/config
+      # Mount host paths at identical in-container paths so save-path fields
+      # show real paths AND migrated torrents' resume data resolves unchanged.
+      - /home/nova/Downloads:/home/nova/Downloads
+      - /home/nova/Homeshare:/home/nova/Homeshare
+    ports:
+      - 8090:8090                        # WebUI (VueTorrent)
+      - 28352:28352                      # BitTorrent TCP
+      - 28352:28352/udp                  # BitTorrent UDP
+    # npm: NPM proxies to qbittorrent:8090 behind Authelia; that subnet skips qBittorrent's own login
+    # (WebUI\AuthSubnetWhitelist=172.24.0.0/16). Direct :8090 access still needs the password.
+    networks:
+      - default
+      - npm
+    restart: unless-stopped
+
+networks:
+  npm:
+    external: true
+    name: nginx-proxy-manager_default

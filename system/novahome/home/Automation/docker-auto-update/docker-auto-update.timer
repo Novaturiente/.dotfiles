@@ -1,0 +1,10 @@
+[Unit]
+Description=Run homelab docker auto-update weekly (Saturdays)
+
+[Timer]
+OnCalendar=Sat *-*-* 04:00:00
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+  </PropertyGroup>
+  <!-- Compiled against the DLLs copied from the running container (REF dir), so the API always matches the server. -->
+  <ItemGroup>
+    <Reference Include="$(REF)/MediaBrowser.Controller.dll" Private="false" />
+    <Reference Include="$(REF)/MediaBrowser.Common.dll" Private="false" />
+    <Reference Include="$(REF)/MediaBrowser.Model.dll" Private="false" />
+    <Reference Include="$(REF)/Jellyfin.Data.dll" Private="false" />
+    <Reference Include="$(REF)/Jellyfin.Database.Implementations.dll" Private="false" />
+    <Reference Include="$(REF)/Microsoft.Extensions.DependencyInjection.Abstractions.dll" Private="false" />
+    <Reference Include="$(REF)/Microsoft.Extensions.Hosting.Abstractions.dll" Private="false" />
+    <Reference Include="$(REF)/Microsoft.Extensions.Logging.Abstractions.dll" Private="false" />
+  </ItemGroup>
+</Project>

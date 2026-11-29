@@ -1,0 +1,9 @@
+[Unit]
+Description=Root-only backup half (SSH host keys, wifi, Tailscale state) to /mnt/storage
+RequiresMountsFor=/mnt/storage
+
+[Service]
+Type=oneshot
+# Root-owned copy, not the one in ~/Automation: a root unit running a nova-writable
+# script would hand root to anything running as nova. Reinstall after editing.
+ExecStart=/usr/local/sbin/backup-root.sh

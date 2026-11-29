@@ -1,0 +1,9 @@
+[Unit]
+Description=Import completed qBittorrent video files into the media library
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/nova/Automation/telegram-file-bot
+ExecStart=/home/nova/.local/bin/uv run python torrent-sync.py
+StandardOutput=journal
+StandardError=journal

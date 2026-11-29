@@ -1,0 +1,12 @@
+[Unit]
+Description=KDE Connect daemon, headless (phone media card for the TV, pause TV on calls)
+
+[Service]
+Type=simple
+Environment=QT_QPA_PLATFORM=offscreen
+ExecStart=/usr/bin/kdeconnectd
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

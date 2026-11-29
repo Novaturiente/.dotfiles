@@ -1,0 +1,186 @@
+/* Homepage loads this file automatically. Glass cards on a dark gradient. */
+
+html,
+body {
+  background:
+    radial-gradient(1200px 600px at 10% -10%, rgba(99, 102, 241, 0.22), transparent 60%),
+    radial-gradient(900px 500px at 95% 10%, rgba(20, 184, 166, 0.16), transparent 60%),
+    radial-gradient(1000px 700px at 50% 120%, rgba(236, 72, 153, 0.12), transparent 60%),
+    #0b1020 !important;
+  background-attachment: fixed !important;
+}
+
+body {
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#__next,
+#page_wrapper,
+#inner_wrapper {
+  background: transparent !important;
+}
+
+/* Top widget bar: every box the same height and the same glass style as the cards */
+#information-widgets {
+  padding-top: 1.25rem;
+}
+
+#information-widgets .widget-container {
+  height: 64px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.55) !important;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.information-widget-greeting span {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: rgb(241, 245, 249);
+}
+
+.information-widget-datetime span {
+  font-weight: 500;
+  color: rgb(226, 232, 240);
+}
+
+/* Resource numbers (CPU %, free RAM, temp, uptime, disk free) */
+#information-widgets .resource-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: rgb(241, 245, 249);
+}
+
+#information-widgets .text-xs {
+  color: rgba(148, 163, 184, 0.95);
+}
+
+#information-widgets .resource-icon {
+  color: rgba(165, 180, 252, 0.9);
+}
+
+/* Group headings */
+.services-group h2,
+.services-group .service-group-name {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(226, 232, 240, 0.72);
+}
+
+/* Space between the two grids, since their headers are hidden */
+.services-group {
+  margin-bottom: 0.75rem;
+}
+
+/* Service cards */
+.service-card {
+  border-radius: 16px !important;
+  background: rgba(15, 23, 42, 0.55) !important;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.service-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(129, 140, 248, 0.45);
+  box-shadow: 0 12px 32px rgba(79, 70, 229, 0.18);
+}
+
+.service-title-text {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.service-description {
+  color: rgba(148, 163, 184, 0.9) !important;
+}
+
+/* Widget stat blocks inside cards: big bold number, small muted label
+   (Homepage's default is the reverse: thin number, bold label) */
+.service-block {
+  border-radius: 10px !important;
+  background: rgba(30, 41, 59, 0.6) !important;
+  padding: 0.4rem 0.25rem !important;
+}
+
+.service-block-value {
+  font-size: 1rem !important;
+  font-weight: 600 !important;
+  font-variant-numeric: tabular-nums;
+  color: rgb(241, 245, 249);
+}
+
+.service-block-label {
+  margin-top: 0.1rem;
+  font-size: 0.625rem !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.08em;
+  color: rgba(148, 163, 184, 0.95);
+}
+
+/* List widgets (Mail, Notifications): readable title, quiet timestamp */
+.service-container .font-thin {
+  font-weight: 400;
+  color: rgb(226, 232, 240);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.service-container .flex-col > :is(a, div):has(> .font-thin) {
+  min-height: 1.9rem;
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.45) !important;
+}
+
+.service-container a:has(> .font-thin):hover {
+  background: rgba(51, 65, 85, 0.6) !important;
+}
+
+.service-container .font-bold.mr-2 {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  padding-left: 0.75rem;
+  color: rgba(148, 163, 184, 0.9);
+}
+
+/* Empty list: one quiet line instead of a filled row */
+.service-container .font-thin:only-child {
+  font-style: italic;
+  color: rgba(148, 163, 184, 0.7);
+}
+
+.service-container .flex-col > div:has(> .font-thin:only-child) {
+  background: transparent !important;
+  min-height: 0;
+}
+
+/* Clear button added to Mail cards by custom.js */
+.mail-clear {
+  margin-left: auto;
+  margin-right: 0.5rem;
+  align-self: center;
+  padding: 0.15rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  color: rgba(203, 213, 225, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.mail-clear:hover {
+  background: rgba(248, 113, 113, 0.3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .service-card {
+    transition: none;
+  }
+  .service-card:hover {
+    transform: none;
+  }
+}

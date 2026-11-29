@@ -1,0 +1,26 @@
+- greeting:
+    text_size: xl
+    text: novahome
+- resources:
+    cpu: true
+    memory: true
+    cputemp: true
+    tempmin: 30
+    tempmax: 95
+    uptime: true
+    units: metric
+- resources:
+    label: System
+    disk: /
+- resources:
+    label: Storage
+    disk: /mnt/storage
+- datetime:
+    text_size: md
+    format:
+      weekday: short
+      day: numeric
+      month: short
+      hour: 2-digit
+      minute: 2-digit
+      hourCycle: h23

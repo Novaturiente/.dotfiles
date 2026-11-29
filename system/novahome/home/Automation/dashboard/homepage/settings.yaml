@@ -1,0 +1,32 @@
+title: novahome
+description: Home server dashboard
+theme: dark
+color: slate
+headerStyle: boxedWidgets
+statusStyle: dot
+cardBlur: md
+hideVersion: true
+disableCollapse: true
+target: _blank
+quicklaunch:
+  searchDescriptions: true
+  hideInternetSearch: true
+  hideVisitURL: true
+useEqualHeights: true
+layout:
+  Live:
+    header: false
+    style: row
+    columns: 3
+  Apps:
+    header: false
+    style: row
+    columns: 3
+  Feeds:
+    header: false
+    style: row
+    columns: 2
+    Mail:
+      header: false
+    Alerts:
+      header: false

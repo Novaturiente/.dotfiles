@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Mail summary feed for the Homepage Mail cards (one list per mailbox).
+
+Add an item (Hermes cron):
+    mail-notify ACCOUNT "Title" "Body" [priority 0-10] [message-id]
+ACCOUNT is the mail-mcp account name: work-gmail, work-eec, personal-gmail.
+The message-id (from the email MCP tools) makes the item open that exact mail.
+
+Serve the feed (container `mail-feed` in ../dashboard, behind NPM + Authelia):
+    mail-notify serve
+    GET /mail-action/items/ACCOUNT  JSON list for Homepage's customapi widget
+    GET /mail-action/open/ID        remove that item, redirect to its mail
+    GET /mail-action/clear/ACCOUNT  remove all of that mailbox's items, back to Homepage
+"""
+import fcntl, json, os, re, secrets, sys, urllib.parse
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+FEED = Path(os.environ.get("FEED_DIR", Path(__file__).resolve().parent / "feed"))
+HOME = "https://home.novarch.site/"
+KEEP = 50  # newest items kept per mailbox
+GMAIL = "https://mail.google.com/mail/?authuser={addr}"
+# Web inbox per account: Gmail address, or None for no link.
+GMAIL_ADDR = {
+    "work-gmail": "eecglobal.dev@gmail.com",
+    "work-eec": None,  # shortcut: no webmail for development@eecglobal.com yet; add its link logic when there is one
+    "personal-gmail": None,  # set to the personal Gmail address once that account is added
+}
+INBOX = {k: v and GMAIL.format(addr=v) + "#inbox" for k, v in GMAIL_ADDR.items()}
+
+
+@contextmanager
+def items():
+    """Locked read-modify-write of the whole feed: {account: [item, newest first]}."""
+    FEED.mkdir(exist_ok=True)
+    with open(FEED / ".lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        path = FEED / "items.json"
+        data = json.loads(path.read_text()) if path.exists() else {}
+        yield data
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, indent=1))
+        os.replace(tmp, path)
+
+
+def add(argv):
+    if len(argv) < 3 or argv[0] not in GMAIL_ADDR:
+        sys.exit(f"usage: mail-notify {'|'.join(GMAIL_ADDR)} TITLE BODY [PRIORITY] [MESSAGE-ID]\n       mail-notify serve")
+    box, title, body = argv[:3]
+    priority = int(argv[3]) if len(argv) > 3 else 5
+    msgid = argv[4].strip().strip("<>") if len(argv) > 4 else ""
+    url = INBOX[box]
+    if url and msgid:
+        url = GMAIL.format(addr=GMAIL_ADDR[box]) + "#search/rfc822msgid:" + urllib.parse.quote(msgid, safe="")
+    item = {"id": secrets.token_hex(6), "title": title, "body": body, "priority": priority,
+            "date": datetime.now(timezone.utc).isoformat(timespec="seconds"), "url": url}
+    with items() as data:
+        data[box] = ([item] + data.get(box, []))[:KEEP]
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        m = re.fullmatch(r"/mail-action/(items|open|clear)/([\w-]+)", urllib.parse.urlsplit(self.path).path)
+        if not m:
+            return self.send_error(404)
+        action, arg = m.groups()
+        if action != "open" and arg not in GMAIL_ADDR:
+            return self.send_error(404, "unknown account")
+        if action == "items":
+            with items() as data:
+                body = json.dumps({"items": data.get(arg, [])}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            return self.wfile.write(body)
+        target = HOME
+        with items() as data:
+            if action == "clear":
+                data[arg] = []
+            else:
+                for box, lst in data.items():
+                    hit = next((i for i in lst if i["id"] == arg), None)
+                    if hit:
+                        lst.remove(hit)
+                        target = hit["url"] or INBOX[box] or HOME
+        self.send_response(302)
+        self.send_header("Location", target)
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["serve"]:
+        ThreadingHTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
+    else:
+        add(sys.argv[1:])

@@ -1,0 +1,2 @@
+# Runtime state + secrets (WebUI password hash, torrent resume data)
+config/

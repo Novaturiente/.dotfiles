@@ -1,0 +1,17 @@
+services:
+  omniroute:
+    image: diegosouzapw/omniroute:latest
+    container_name: omniroute
+    restart: unless-stopped
+    env_file:
+      - ./.env
+    environment:
+      - PORT=20128
+      - HOSTNAME=0.0.0.0
+      - DATA_DIR=/app/data
+      - TZ=Asia/Kolkata
+    volumes:
+      - ./data:/app/data
+    ports:
+      # Host 20128 -> Container 20128 (Dashboard UI + OpenAI-compatible API at /v1)
+      - "20128:20128"

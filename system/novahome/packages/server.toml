@@ -46,4 +46,8 @@ packages = [
   "python-pyopenssl",
   "python-defusedxml",
   "python-packaging",
+  # telegram-file-bot sets MKV titles and track flags (mkvpropedit, mkvmerge).
+  "mkvtoolnix-cli",
+  # Wi-Fi checks in the network watchers (iw dev wlan0 ...).
+  "iw",
 ]

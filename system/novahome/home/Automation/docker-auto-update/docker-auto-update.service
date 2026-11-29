@@ -1,0 +1,9 @@
+[Unit]
+Description=Weekly homelab docker auto-update (pull + up -d running stacks)
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/home/nova/Automation/docker-auto-update/update.sh
+TimeoutStartSec=3600

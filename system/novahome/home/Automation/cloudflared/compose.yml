@@ -1,0 +1,14 @@
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    restart: unless-stopped
+    # Host networking so the connector reaches Jellyfin on 127.0.0.1:8096 directly.
+    # On a Docker bridge it would come from 172.x and be dropped by ufw's INPUT DROP policy.
+    network_mode: host
+    # Run as nova so the mode-600 credentials.json is readable without loosening it.
+    user: "1000:1000"
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    volumes:
+      - ./config.yml:/etc/cloudflared/config.yml:ro
+      - ./credentials.json:/etc/cloudflared/credentials.json:ro

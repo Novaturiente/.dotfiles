@@ -1,0 +1,17 @@
+services:
+  npm:
+    image: jc21/nginx-proxy-manager:latest
+    container_name: nginx-proxy-manager
+    restart: unless-stopped
+    ports:
+      - "80:80"     # HTTP (Let's Encrypt / redirect)
+      - "443:443"   # HTTPS
+      - "81:81"     # Admin UI
+    # Lets NPM reach host-published service ports and host-network services
+    # (immich 2283, jellyfin 8096, searxng 8080, qbit 8090, gotify 8088)
+    # via the hostname "host.docker.internal".
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./data:/data
+      - ./letsencrypt:/etc/letsencrypt

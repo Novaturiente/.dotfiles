@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# mcp-email-server wrapper. No args = MCP stdio server (for Hermes/novacode).
+# With args = management CLI, e.g. `mail-mcp account list`.
+set -euo pipefail
+IMAGE=ghcr.io/wh1isper/mcp-email-server:1.15.0
+CONF="$HOME/.config/mcp-email-server-container"
+TTY=(); [ -t 0 ] && TTY=(-t)   # -t only for interactive password prompts; never for stdio
+exec docker run --rm -i "${TTY[@]}" --user "$(id -u):$(id -g)" \
+  -e HOME=/config -e MCP_EMAIL_SERVER_CONFIG_PATH=/config/config.toml \
+  --mount "type=bind,src=$CONF,dst=/config" \
+  "$IMAGE" "${@:-stdio}"

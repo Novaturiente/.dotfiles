@@ -1,0 +1,17 @@
+[Unit]
+Description=Dopbase secrets manager (https://dopbase.novarch.site via NPM)
+After=network-online.target
+
+[Service]
+# Binds the docker0 bridge IP so only NPM (via ufw 172.16.0.0/12 rule) reaches it; not loopback, not tailscale0.
+# docker0 may not exist yet at boot, so restart until the bind succeeds.
+ExecStart=%h/.local/bin/dopbase server start --host 172.17.0.1 --port 8840 --public-url https://dopbase.novarch.site
+Environment=DOPBASE_TRUSTED_PROXIES=172.16.0.0/12
+Environment=DOPBASE_RBAC=true
+# OIDC login via Authelia (client `dopbase`, secret ~/Automation/authelia/secrets/dopbase_oidc_secret).
+Environment=DOPBASE_SSO=true
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

@@ -65,6 +65,20 @@ packages = [
   "shellcheck-bin",
   "prettier",
 
-  # Headless browser testing (Xvfb display for Playwright-style runs)
+  # agent-browser in headed mode: Xvfb display (xvfb-run needs xauth), plus the
+  # libraries its bundled Chrome links against (ldd on ~/.agent-browser/browsers/*/chrome)
+  # that no server package pulls in, and one font family so pages render text.
   "xorg-server-xvfb",
+  "xorg-xauth",
+  "nss",
+  "alsa-lib",
+  "at-spi2-core",
+  "libcups",
+  "libxcomposite",
+  "libxdamage",
+  "libxrandr",
+  "libxkbcommon",
+  "mesa",
+  "pango",
+  "noto-fonts",
 ]

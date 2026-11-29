@@ -1,0 +1,9 @@
+[Unit]
+Description=Alert on unknown devices joining the home WiFi
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=PATH=/home/nova/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/nova/Automation/network-watch/device-watch.sh

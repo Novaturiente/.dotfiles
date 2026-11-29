@@ -1,0 +1,26 @@
+services:
+  vaultwarden:
+    image: vaultwarden/server:latest
+    container_name: vaultwarden
+    restart: unless-stopped
+    # ADMIN_TOKEN (Argon2id hash) lives here. Compose DOES interpolate env_file
+    # values, so the $ in the hash are escaped as $$ inside admin.env.
+    env_file:
+      - ./admin.env
+    environment:
+      # DOMAIN is REQUIRED for passkeys/WebAuthn, the /admin page and websocket
+      # notifications. Must be the exact external HTTPS URL served by NPM.
+      - DOMAIN=https://vault.novarch.site
+      # Closed. The only account (novaturiente@proton.me) is registered, and no
+      # other account should ever be creatable. SIGNUPS_ALLOWED blocks direct
+      # registration; INVITATIONS_ALLOWED must also be false, or an org invite
+      # would still create a brand-new account for an unregistered address.
+      - SIGNUPS_ALLOWED=false
+      - INVITATIONS_ALLOWED=false
+      - WEBSOCKET_ENABLED=true
+      - TZ=Asia/Kolkata
+    volumes:
+      - ./data:/data
+    ports:
+      # host 8222 -> container 80 (NPM forwards 172.17.0.1:8222 to this)
+      - "8222:80"

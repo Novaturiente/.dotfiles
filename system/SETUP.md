@@ -1,14 +1,16 @@
 # Setting up novarch and novahome
 
-Two machines, two setup scripts, one repo:
+Two machines, one entry point, one repo: `system/setup.sh <machine>` (with no
+machine name it uses the hostname).
 
-| Machine | Role | Script |
-|---|---|---|
-| `novarch` | Laptop, Hyprland desktop | `system/setup.sh` |
-| `novahome` | Headless home server | `system/novahome/setup.sh` |
+| Command | Runs |
+|---|---|
+| `setup.sh novarch` | `system/novarch/setup.sh` |
+| `setup.sh novahome` | `system/novahome/setup.sh` |
+| `setup.sh novahome --post` | `system/novahome/post-restore.sh` |
 
-Both scripts run as `nova`, never with `sudo` (they call `sudo` themselves), and
-reboot at the end. Each uses its own novarch package folder: `system/packages`
+All run as `nova`, never with `sudo` (they call `sudo` themselves). The two
+first-boot scripts reboot at the end. Each uses its own novarch package folder: `system/packages`
 for the laptop, `system/novahome/packages` for the server. novarch reads every
 top-level file in its folder, so the server would otherwise get the laptop's
 desktop lists.
@@ -33,7 +35,7 @@ desktop lists.
 4. Run it:
 
    ```sh
-   ~/.dotfiles/system/setup.sh
+   ~/.dotfiles/system/setup.sh novarch
    ```
 
    `novarch sync` shows its plan and asks before it changes anything.
@@ -62,9 +64,9 @@ desktop lists.
 
 ### What to check before reinstalling
 
-- **`~/Homeshare` is not backed up.** It holds the media library on the internal
-  NVMe. Keep the `@home` subvolume during the install, or copy it to
-  `/mnt/storage` first.
+- **The media library has one copy only**: `/mnt/storage/Homeshare` (since
+  2026-11-29; `~/Homeshare` is a link to it, recreated by `post-restore.sh`). It
+  survives a reinstall untouched but is not backed up anywhere else.
 - **MySQL data is not backed up**: `backup-automation.sh` excludes
   `~/Automation/mysql/data/`. Dump it before reinstalling:
   `docker exec <mysql container> mysqldump --all-databases ...`.
@@ -91,7 +93,7 @@ desktop lists.
    `~/.dotfiles` (HTTPS, as above), then run:
 
    ```sh
-   ~/.dotfiles/system/novahome/setup.sh
+   ~/.dotfiles/system/setup.sh novahome
    ```
 
    It installs the packages, deletes the installer's snapper snapshots and removes
@@ -104,10 +106,18 @@ desktop lists.
 
 Do these in order: later steps need files from the restore.
 
-1. **Tailscale.**
+1. **Root-only files and Tailscale.** Restore the SSH host keys, wifi connections and
+   Tailscale state (written by `backup-root.sh`) before Tailscale first logs in. That
+   keeps the same tailnet node, name and IP `100.88.215.101`. It also keeps the host
+   key the laptop's `known_hosts` already trusts:
 
    ```sh
-   sudo tailscale up
+   R=/mnt/storage/home-secrets_backup/system/root-only
+   sudo cp -a $R/ssh/ssh_host_* /etc/ssh/ && sudo systemctl restart sshd
+   sudo cp -a $R/NetworkManager-system-connections/. /etc/NetworkManager/system-connections/
+   sudo chmod 600 /etc/NetworkManager/system-connections/*; sudo nmcli connection reload
+   sudo systemctl stop tailscaled; sudo cp -a $R/tailscale/. /var/lib/tailscale/; sudo systemctl start tailscaled
+   tailscale ip -4   # want 100.88.215.101; only if it is logged out: sudo tailscale up
    ```
 
 2. **Restore from `/mnt/storage`.** The backups are plain rsync mirrors, so
@@ -125,14 +135,28 @@ Do these in order: later steps need files from the restore.
    rsync -a $S/oci/ ~/.oci/
    rsync -a $S/systemd-user/ ~/.config/systemd/user/
    rsync -a $S/kdeconnect/ ~/.config/kdeconnect/
+   rsync -a $S/mcp-email-server-container/ ~/.config/mcp-email-server-container/
+   # fish: keep the stowed laptop files, add the server-only conf.d (DOPBASE_URL, ...)
+   rsync -a --ignore-existing --exclude=niri-autostart.fish $S/fish/ ~/.config/fish/
+   rsync -a $S/local-bin/ ~/.local/bin/
+   mkdir -p ~/.docker; cp -a $S/docker/config.json ~/.docker/
+   rsync -a $S/dopbase/ ~/.dopbase/
    rsync -a $S/hermes/ ~/.hermes/
    rsync -a $S/agents/novacode/ ~/.novacode/
    rsync -a $S/agents/claude/ ~/.claude/
-   chmod 700 ~/.ssh; chmod 600 ~/.env ~/.ssh/id_*
+   chmod 700 ~/.ssh ~/.dopbase; chmod 600 ~/.env ~/.ssh/id_*
    ```
 
-   The SQLite snapshots (Vaultwarden, OmniRoute, Sonarr, Radarr, Prowlarr) sit at
-   the paths the apps expect, so the copies above put them back in place.
+   The SQLite snapshots (Vaultwarden, OmniRoute, arr, Authelia, lldap, Beszel, Gotify,
+   NPM, 9router, Dopbase, Hermes, novacode memory, the Telegram session) sit at the
+   paths the apps expect, so the copies above put them back in place. Full list and
+   reasons: `~/Automation/backup/RESTORE.md`.
+
+   `~/.local/bin` comes back with links to tools that are not backed up. Reinstall
+   them: uv tools (`oci-cli`, `yt-dlp`, `skillevaluator`), bun, codex, pi, codegraph,
+   and the Hermes node tree (`agent-browser`, `omniroute` CLI). agent-browser then
+   needs its browser: `agent-browser install`. Headed mode runs it under Xvfb
+   (`xvfb-run agent-browser --headed ...`).
 
 3. **novacode packages**, pinned by the restored lock file:
 
@@ -152,86 +176,56 @@ Do these in order: later steps need files from the restore.
    git apply ../hermes-agent-local.patch
    ```
 
-5. **Python virtualenv.** Backups skip `.venv/`. Only telegram-file-bot has one
-   (it has a `pyproject.toml`):
+5. **Stage 2: services.**
 
    ```sh
-   cd ~/Automation/telegram-file-bot && uv sync
+   ~/.dotfiles/system/setup.sh novahome --post
    ```
 
-6. **Docker stacks.** Start each stack:
+   `post-restore.sh` stops if the restore is missing. It is safe to rerun. It:
+   - copies `system/novahome/home/` over `~` (the repo's `~/Automation`, `~/Immich`,
+     `~/Jellyfin` config wins over the backup copy; secrets and data stay as restored),
+   - clones open-seo at the pinned commit,
+   - installs the root pieces from `~/Automation`: `cpu-power` and `panel-idle`
+     (their `install.sh`), `backup-root` script and timer, `smb.conf` (then enables
+     smb/nmb),
+   - gives container-owned paths their owners back (`non-nova-owners.txt`),
+   - links the adb key the TV trusts into `~/.android`,
+   - runs `uv sync` for telegram-file-bot,
+   - links and enables the user units and timers, and disables the old desktop and
+     audio units the restore brings back (DMS, ydotool, speaker volume),
+   - starts every Docker stack (`nginx-proxy-manager` first: others join its network);
+     Jellyfin after `set-intel-render.sh` (render node and render/video GIDs),
+   - sets up `tailscale serve` for the three Hermes ports.
 
-   ```sh
-   for d in ~/Automation/{9router,arr,cloudflared,gotify,mysql,nginx-proxy-manager,omniroute,opencloud,qbittorrent,redis,vaultwarden} ~/Immich ~/Jellyfin; do
-     (cd "$d" && docker compose up -d)
-   done
-   ```
-
+6. **Left by hand.**
    - NPM's `letsencrypt/` folder is not backed up. Re-issue the certificates from
      the NPM UI (Cloudflare DNS-01; the token is `CLOUDFLARE_API` in `~/.env`).
    - Restore the MySQL dump made before the reinstall.
-
-7. **User services and timers.** The restored unit files in
-   `~/.config/systemd/user/` are symlinks into `~/Automation`. Enable them:
-
-   ```sh
-   systemctl --user daemon-reload
-   systemctl --user enable --now backup-automation.timer device-watch.timer \
-     docker-auto-update.timer home-ip-watchdog.timer kdeconnect-refresh.timer \
-     lms-routing-watch.timer media-scan.timer media-torrent-import.timer \
-     media-torrent-import.path weekly-cleanup.timer \
-     telegram-file-bot.service tmux.service tv-watch.service tv-mpris.service \
-     kdeconnect.service hermes-gateway.service hermes-relay.service \
-     hermes-dashboard.service
-   ```
-
-8. **TV control** (`tv-watch`, `tv-mpris`, `kdeconnect`). The packages
-   (`android-tools`, `kdeconnect`, `python-dbus`, `python-gobject`) and the
-   KDE Connect ufw rule come from `setup.sh`. What's left:
-   - adb identity the TV already trusts:
-
-     ```sh
-     mkdir -p ~/.android
-     ln -sf ~/Automation/tv-watch/adbkey     ~/.android/adbkey
-     ln -sf ~/Automation/tv-watch/adbkey.pub ~/.android/adbkey.pub
-     ```
-
-   - KDE Connect pairing (`~/.config/kdeconnect/`: device keys, trusted phone,
-     the "Mirror to TV" run command) comes back with step 2's restore, so the
-     phone needs no re-pairing.
-   - Check: `systemctl --user status tv-watch tv-mpris kdeconnect` and
+   - `eec-redis-dev` (loopback dev Valkey on `127.0.0.1:6390`, no data) was started by
+     hand with `docker run`, not compose. Start it again with the password the EEC
+     project expects (in Dopbase).
+   - Check TV control: `systemctl --user status tv-watch tv-mpris kdeconnect` and
      `~/Automation/tv-watch/tv-mpris.py --selftest`.
+   - Optional SSH rate limits (not active on the old install):
+     `sudo install -m 644 ~/Automation/ssh-hardening/10-rate-limit.conf /etc/ssh/sshd_config.d/ && sudo systemctl reload sshd`.
+   - ufw drops new ports from containers until allowed; `setup.sh` allows all of
+     `172.16.0.0/12`. If an NPM upstream hangs for 60 s and then returns 504, check
+     that rule first: `sudo ufw status`.
 
-9. **Tailscale serve** for Hermes. The three units bind loopback only, and
-   `tailscale serve` adds TLS on the tailnet name:
+### Keeping the repo copy current
 
-   ```sh
-   sudo tailscale serve --bg --https=8642 http://127.0.0.1:8642
-   sudo tailscale serve --bg --https=8767 http://127.0.0.1:8767
-   sudo tailscale serve --bg --https=9119 http://127.0.0.1:9119
-   ```
+`system/novahome/home/` is a copy of novahome's hand-written config. After changing
+anything in `~/Automation`, `~/Immich` or `~/Jellyfin` on the server, refresh it from
+the laptop and review before committing (the repo is public):
 
-   The dashboard also needs `HERMES_DASHBOARD_ALLOWED_HOSTS=novahome.tail9d0106.ts.net`
-   (see `~/Automation/HOST.md`).
+```sh
+~/.dotfiles/scripts/novahome/pull-home.sh
+git -C ~/.dotfiles diff --stat system/novahome/home
+```
 
-10. **Samba.** It won't start without a config:
-
-    ```sh
-    sudo install -m 644 ~/Automation/samba/smb.conf /etc/samba/smb.conf
-    testparm -s /etc/samba/smb.conf
-    sudo systemctl enable --now smb nmb
-    ```
-
-11. **Optional SSH rate limits** (not active on the old install):
-
-    ```sh
-    sudo install -m 644 ~/Automation/ssh-hardening/10-rate-limit.conf /etc/ssh/sshd_config.d/
-    sudo systemctl reload sshd
-    ```
-
-12. **Docker to host ports.** ufw drops new ports from containers until allowed.
-    `setup.sh` allows all of `172.16.0.0/12`. If an NPM upstream hangs for 60 s and
-    then returns 504, check that rule first: `sudo ufw status`.
+`system/novahome/home.filter` decides what comes in. New secret or state file on the
+server → add it to the filter first.
 
 ### Checks after the next reboot
 

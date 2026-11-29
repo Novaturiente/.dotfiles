@@ -1,0 +1,12 @@
+[Unit]
+Description=Publish the Xiaomi TV as MPRIS player "tv" (shared to the phone by kdeconnect.service)
+After=kdeconnect.service tv-watch.service
+
+[Service]
+Type=simple
+ExecStart=/home/nova/Automation/tv-watch/tv-mpris.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

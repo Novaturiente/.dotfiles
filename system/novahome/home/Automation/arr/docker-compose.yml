@@ -1,0 +1,116 @@
+x-arr: &arr
+  environment:
+    - PUID=1000
+    - PGID=1000
+    - TZ=Asia/Kolkata
+  networks:
+    - npm
+  extra_hosts:
+    # qBittorrent (:8090) and Jellyfin (:8096) publish on the host
+    - host.docker.internal:host-gateway
+  restart: unless-stopped
+
+services:
+  sonarr:
+    <<: *arr
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: sonarr
+    volumes:
+      - ./sonarr:/config
+      # Same path as in qBittorrent. Downloads land in Homeshare/Downloads/<category>,
+      # so one mount holds both ends and imports hardlink; two bind mounts would
+      # fail with EXDEV and Sonarr silently copies instead.
+      - /home/nova/Homeshare:/home/nova/Homeshare
+    ports:
+      - "127.0.0.1:8989:8989"
+      - "100.88.215.101:8989:8989"
+
+  radarr:
+    <<: *arr
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: radarr
+    volumes:
+      - ./radarr:/config
+      - /home/nova/Homeshare:/home/nova/Homeshare
+    ports:
+      - "127.0.0.1:7878:7878"
+      - "100.88.215.101:7878:7878"
+
+  prowlarr:
+    <<: *arr
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: prowlarr
+    volumes:
+      - ./prowlarr:/config
+    ports:
+      - "127.0.0.1:9696:9696"
+      - "100.88.215.101:9696:9696"
+
+  # Torznab bridge for 1TamilMV (see tamilmv-torznab/app.py). No host port:
+  # Prowlarr reaches it as http://tamilmv-torznab:8080 on the npm network.
+  tamilmv-torznab:
+    image: python:3.13-alpine
+    container_name: tamilmv-torznab
+    user: "1000:1000"
+    working_dir: /app
+    command: ["python", "-u", "app.py"]
+    environment:
+      TAMILMV_URL: https://www.1tamilmv.io
+      FLARESOLVERR_URL: http://flaresolverr:8191/v1
+    volumes:
+      - ./tamilmv-torznab:/app:ro
+    networks:
+      - npm
+    restart: unless-stopped
+
+  # Proxy in front of TmGHuB's Torznab API: drops/adds years so Sonarr matches
+  # "Show (2026)" series (see tmghub-torznab/app.py). Prowlarr: http://tmghub-torznab:8080
+  tmghub-torznab:
+    image: python:3.13-alpine
+    container_name: tmghub-torznab
+    user: "1000:1000"
+    working_dir: /app
+    command: ["python", "-u", "app.py"]
+    environment:
+      TMGHUB_URL: https://tmghub.org
+      SONARR_URL: http://sonarr:8989
+      SONARR_API_KEY: ${SONARR_API_KEY}
+    volumes:
+      - ./tmghub-torznab:/app:ro
+    networks:
+      - npm
+    restart: unless-stopped
+
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:latest
+    container_name: flaresolverr
+    environment:
+      TZ: Asia/Kolkata
+    networks:
+      - npm
+    restart: unless-stopped
+
+  omniarr:
+    image: wonderalice/omniarr:1.2.4
+    container_name: omniarr
+    # ISP resets TLS to api.themoviedb.org; api.tmdb.org is the same API (same as
+    # telegram-file-bot/providers.py). Re-applied on every start, so survives image bumps.
+    command: ["sh", "-c", "sed -i 's/api\\.themoviedb\\.org/api.tmdb.org/g' dist-server/server/lib/services.js && exec node dist-server/server/index.js"]
+    environment:
+      PORT: "8787"
+      OMNIARR_DATA_DIR: /app/data
+    volumes:
+      - ./omniarr:/app/data
+    ports:
+      - "127.0.0.1:8787:8787"
+      - "100.88.215.101:8787:8787"
+    networks:
+      - npm
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    restart: unless-stopped
+
+networks:
+  npm:
+    external: true
+    name: nginx-proxy-manager_default

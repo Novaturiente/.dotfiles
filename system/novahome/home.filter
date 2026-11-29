@@ -1,0 +1,105 @@
+# rsync filter for novahome:~ -> system/novahome/home/ (scripts/novahome/pull-home.sh).
+# This repo is PUBLIC: only hand-written config, scripts, units and notes come in.
+# Secrets and app state come back from the /mnt/storage restore (system/SETUP.md).
+# First match wins, so excludes sit above the includes at the bottom.
+
+# Secrets: env files, keys, tokens, sessions.
++ .env.example
+- .env
+- .env.*
+- *.env
+- /Automation/authelia/secrets/
+- /Automation/cloudflared/credentials.json
+- adbkey
+- adbkey.pub
+- .router-pw
+- .gotify_token_*
+- *.session
+- .admin_password_reset
+- *.key
+- *.pem
+# Files with keys or passwords written inline (fix at the source, then drop the line).
+- /Immich/env.example
+- /Automation/launch-jellyfin-firefox.py
+- /Automation/auto-quickconnect.py
+- /Automation/omniroute/setup_details.md
+# Oracle Cloud account and resource OCIDs.
+- /Automation/oracle-cloud-vps.md
+# Expired temp monitor; holds other people's email addresses.
+- /Automation/lms-deploy-watch/
+
+# App state written by containers and jobs (backed up, or regenerable).
+- data/
+- logs/
+- /Automation/arr/prowlarr/
+# Radarr's "Language folder" Connect hook is hand-written; the rest is app state.
++ /Automation/arr/radarr/
++ /Automation/arr/radarr/scripts/
++ /Automation/arr/radarr/scripts/language-folder.sh
+- /Automation/arr/radarr/*
+- /Automation/arr/radarr/scripts/*
+- /Automation/arr/sonarr/
+- /Automation/arr/omniarr/
+- /Automation/authelia/lldap/users.db
+- /Automation/dashboard/beszel_*/
+- /Automation/nginx-proxy-manager/letsencrypt/
+- /Automation/qbittorrent/config/qBittorrent/
+- /Automation/qbittorrent/config/scan-queue.txt
+- /Automation/telegram-file-bot/covers/
+- /Automation/mcp-email/feed/
+- .digest-*
+- /Jellyfin/cache/
+- /Jellyfin/config/
+- /Jellyfin/one-resume-plugin/obj/
+- /Jellyfin/one-resume-plugin/out/
+- *.log
+- *.db
+- *.db-*
+- *.sqlite
+- *.sqlite3
+- *.mmdb
+- *.csv
+- state
+- state.json
+- tmp.txt
+- *.bak*
+- .*.bak*
+- CLAUDE.md.original.md
+
+# Private network data: home device names and MAC addresses.
+- /Automation/network-watch/known-devices.json
+- /Automation/network-watch/known-macs.txt
+- /Automation/network-watch/devices.txt
+- /Automation/network-watch/present-unknown.txt
+- /Automation/network-watch/allowlist.txt
+
+# open-seo is an upstream clone; setup.sh clones it again. Keep only the notes.
++ /Automation/open-seo/
++ /Automation/open-seo/NOTES.md
++ /Automation/open-seo/compose.npm.yaml
+- /Automation/open-seo/*
+
+# Tool caches and agent scratch.
+- .git/
+- .claude/
+- .pi/
+- .gstack/
+- __pycache__/
+- .ruff_cache/
+- .venv/
+- node_modules/
+
+# What comes in from ~.
++ /Automation/
++ /Immich/
++ /Jellyfin/
+# Hand-written helpers: gpu (NVIDIA dGPU on/off), xclip (clipboard stand-in for agents;
+# its wl-paste partner is scripts/novahome/wl-paste). The rest of ~/.local/bin is
+# installed tools, restored from home-secrets_backup/local-bin.
++ /.local/
++ /.local/bin/
++ /.local/bin/gpu
++ /.local/bin/xclip
+- /.local/bin/*
+- /.local/*
+- /*

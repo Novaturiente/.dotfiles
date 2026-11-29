@@ -1,0 +1,9 @@
+[Unit]
+Description=Run weekly disk cleanup Sundays 23:59 IST
+
+[Timer]
+OnCalendar=Sun *-*-* 23:59:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

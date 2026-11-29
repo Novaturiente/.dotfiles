@@ -1,0 +1,13 @@
+[project]
+name = "telegram-file-bot"
+version = "0.2.0"
+description = "Telegram userbot that auto-downloads files (no 20 MB limit) to a local folder"
+requires-python = ">=3.11"
+dependencies = [
+    "telethon>=1.36",
+    "python-dotenv>=1.0.1",
+    "cryptg>=0.4.0",
+    "requests>=2.32",
+    "python-socks[asyncio]>=2.5",
+    "guessit>=3.8",
+]

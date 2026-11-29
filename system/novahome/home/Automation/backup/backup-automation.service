@@ -1,0 +1,7 @@
+[Unit]
+Description=Daily Backup of Automation Folder
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/home/nova/Automation/backup/backup-automation.sh

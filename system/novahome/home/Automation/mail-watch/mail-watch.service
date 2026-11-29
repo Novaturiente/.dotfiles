@@ -1,0 +1,9 @@
+[Unit]
+Description=Health check for Stalwart mail.eecglobal.com (read-only, Gotify alerts)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/home/nova/Automation/mail-watch/run.sh
+TimeoutStartSec=120

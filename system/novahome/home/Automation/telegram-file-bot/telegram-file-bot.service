@@ -1,0 +1,17 @@
+[Unit]
+Description=Telegram File Auto-Downloader (Telethon userbot)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nova
+WorkingDirectory=/home/nova/Automation/telegram-file-bot
+ExecStart=/home/nova/.local/bin/uv run python downloader.py
+Restart=on-failure
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,16 @@
+# Written by setup.sh — the tunnel UUID is filled in on first run.
+tunnel: e7a3379a-e867-4eed-bc9e-3596f05d71d6
+credentials-file: /etc/cloudflared/credentials.json
+
+# Local readiness/metrics endpoint: curl http://127.0.0.1:20241/ready
+metrics: 127.0.0.1:20241
+
+ingress:
+  - hostname: watch.novarch.site
+    service: http://127.0.0.1:8096
+
+  # OpenSEO (own password login, registration closed); web container's loopback port.
+  - hostname: seo.novarch.site
+    service: http://127.0.0.1:3001
+
+  - service: http_status:404

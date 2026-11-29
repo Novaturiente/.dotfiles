@@ -25,7 +25,9 @@ Complete system configuration for an Arch Linux (CachyOS kernel) setup on a Leno
 │   │   ├── etc/           # TLP, PAM, systemd units, udev, docker, earlyoom, zswap
 │   │   └── usr/           # /usr/local/bin helpers (howdy-ir-pre, rapl-watts, battery-limit.sh)
 │   ├── themes/            # Palettes + templates rendered by scripts/theme.sh
-│   └── setup.sh           # First-boot system setup script
+│   ├── novarch/setup.sh   # Laptop first-boot setup
+│   ├── novahome/          # Home server: setup.sh, post-restore.sh, packages/, system/, home/ (~/Automation config)
+│   └── setup.sh           # Entry point: ./setup.sh novarch | novahome [--post]
 ├── AGENTS.md              # Agent guide: rules and orientation
 └── AGENTS-reference.md    # Detailed reference (scripts, system config, theming, hardware)
 ```
@@ -39,10 +41,10 @@ Complete system configuration for an Arch Linux (CachyOS kernel) setup on a Leno
 ```bash
 git clone git@github.com:Novaturiente/.dotfiles.git ~/.dotfiles
 cd ~/.dotfiles/system
-./setup.sh
+./setup.sh novarch      # or: ./setup.sh novahome (server, see system/SETUP.md)
 ```
 
-**The setup script will:**
+**The laptop setup script will:**
 - Install novarch as a pacman package (curl `install.sh` from its GitHub release), point it at `system/packages/` and run `novarch sync`
 - Deploy system configs (`sudo cp -r system/system/. /`)
 - Symlink home directory configs via `stow -d ~/.dotfiles -t ~ nova` (`~/.novacode` is created first, so only its config files are linked)
@@ -291,7 +293,7 @@ chmod 600 ~/.ssh/id_ed25519
 ```bash
 git clone git@github.com:Novaturiente/.dotfiles.git ~/.dotfiles
 cd ~/.dotfiles/system
-./setup.sh
+./setup.sh novarch
 ```
 
 ## Notes

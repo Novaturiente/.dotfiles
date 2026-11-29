@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily root-only backup, before the user backup at 00:00
+
+[Timer]
+OnCalendar=*-*-* 23:50:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

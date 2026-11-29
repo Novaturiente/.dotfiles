@@ -1,0 +1,88 @@
+# Authelia 4.39. Secrets come from /secrets via *_FILE env vars in docker-compose.yml.
+theme: auto
+
+server:
+  address: tcp://0.0.0.0:9091
+
+log:
+  level: info
+
+totp:
+  issuer: novarch.site
+
+webauthn:
+  display_name: novarch.site
+  enable_passkey_login: true
+
+authentication_backend:
+  password_reset:
+    disable: true # change passwords in the lldap UI (users.novarch.site)
+  ldap:
+    implementation: lldap
+    address: ldap://lldap:3890
+    base_dn: dc=novarch,dc=site
+    user: uid=admin,ou=people,dc=novarch,dc=site
+
+access_control:
+  default_policy: deny
+  rules:
+    # Phone apps (nzb360, Ruddarr...) send X-Api-Key and cannot show a login page.
+    - domain: [sonarr.novarch.site, radarr.novarch.site, prowlarr.novarch.site]
+      resources: ['^/api([/?].*)?$']
+      policy: bypass
+    # Admin UIs need a second factor. Also makes Authelia show the 2FA/passkey settings page,
+    # which it hides when no rule asks for two_factor.
+    - domain: [npm.novarch.site, users.novarch.site]
+      policy: two_factor
+    # NPM sees every client as a docker gateway IP, so LAN and tailnet cannot be told apart here.
+    - domain: '*.novarch.site'
+      policy: one_factor
+
+session:
+  cookies:
+    - domain: novarch.site
+      authelia_url: https://auth.novarch.site
+      default_redirection_url: https://home.novarch.site
+      expiration: 12h
+      inactivity: 12h
+      remember_me: 1M
+
+regulation:
+  max_retries: 5
+  find_time: 10m
+  ban_time: 30m
+
+storage:
+  local:
+    path: /data/db.sqlite3
+
+notifier:
+  # No mail server: one-time codes for 2FA/passkey enrolment land here.
+  filesystem:
+    filename: /data/notification.txt
+
+identity_providers:
+  oidc:
+    jwks:
+      - key: {{ secret "/secrets/oidc.key" | mindent 10 "|" | msquote }}
+    clients:
+      - client_id: immich
+        client_name: Immich
+        client_secret: '{{ secret "/secrets/immich_oidc_secret.hash" | trim }}'
+        authorization_policy: one_factor
+        consent_mode: implicit # own app, skip the "allow access?" screen
+        redirect_uris:
+          - https://immich.novarch.site/auth/login
+          - https://immich.novarch.site/user-settings
+          - app.immich:///oauth-callback
+        scopes: [openid, profile, email]
+        token_endpoint_auth_method: client_secret_post
+      - client_id: dopbase
+        client_name: Dopbase
+        client_secret: '{{ secret "/secrets/dopbase_oidc_secret.hash" | trim }}'
+        authorization_policy: one_factor
+        consent_mode: implicit # own app, skip the "allow access?" screen
+        redirect_uris:
+          - https://dopbase.novarch.site/api/v1/auth/sso/callback
+        scopes: [openid, profile, email]
+        token_endpoint_auth_method: client_secret_basic

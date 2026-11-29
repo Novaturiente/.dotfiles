@@ -1,0 +1,13 @@
+{
+  "category": "General",
+  "guid": "5b0f3c9e-8a4d-4c1e-9f2a-6d7e1b3c4a51",
+  "name": "One Resume Per Series",
+  "description": "Starting an episode clears the resume point of the other unfinished episodes of that series.",
+  "overview": "Netflix-style Continue Watching: one entry per series",
+  "owner": "nova",
+  "targetAbi": "12.4.0.0",
+  "version": "1.0.0.0",
+  "status": "Active",
+  "autoUpdate": false,
+  "assemblies": ["OneResumePerSeries.dll"]
+}

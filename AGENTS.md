@@ -30,8 +30,9 @@ Personal dotfiles and system configuration for an Arch Linux (CachyOS kernel) se
 │   ├── system/            # System config files (mirrors /etc structure)
 │   │   ├── etc/           # TLP, Ly, PAM, systemd services, udev, earlyoom, zswap
 │   │   └── usr/           # /usr/local helpers (howdy-ir-pre, rapl-watts, battery-limit.sh)
-│   ├── novahome/          # Headless home server: own setup.sh, packages/ (novarch packages_dir there), system/ (mirrors /)
-│   └── setup.sh           # First-boot system setup script (this laptop)
+│   ├── novarch/setup.sh   # First-boot setup for this laptop
+│   ├── novahome/          # Headless home server: setup.sh (stage 1), post-restore.sh (stage 2), packages/ (novarch packages_dir there), system/ (mirrors /), home/ (mirrors novahome:~ — Automation, Immich, Jellyfin config)
+│   └── setup.sh           # Entry point: setup.sh novarch | novahome [--post] (default: hostname)
 └── .gitignore
 ```
 
@@ -51,7 +52,8 @@ Personal dotfiles and system configuration for an Arch Linux (CachyOS kernel) se
 
 ### System Config Deployment
 - Files under `system/system/` mirror the `/` filesystem structure
-- Deployed as one tree by `setup.sh`: `sudo cp -r system/system/. /`
+- Deployed as one tree by `system/novarch/setup.sh`: `sudo cp -r system/system/. /`
+- **novahome's `~/Automation`:** `system/novahome/home/` holds its hand-written config, refreshed from the server with `scripts/novahome/pull-home.sh`. The repo is **public**: `system/novahome/home.filter` keeps secrets and app state out (restored from `/mnt/storage` instead). Add any new secret file to the filter before pulling, and check `git diff` before committing
 - Example: `system/system/etc/tlp.conf` → `/etc/tlp.conf`
 
 ## Desktop Environment Stack

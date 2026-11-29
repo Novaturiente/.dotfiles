@@ -1,0 +1,7 @@
+[Unit]
+Description=Re-announce KDE Connect so the phone reconnects after Wi-Fi/sleep drops
+After=kdeconnect.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/kdeconnect-cli --refresh

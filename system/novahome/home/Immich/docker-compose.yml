@@ -1,0 +1,110 @@
+#
+# Immich — optimized for a gaming machine (Intel i5-1240P + Intel Iris Xe iGPU).
+#
+#   * Video transcoding  -> Intel Quick Sync (iGPU). The NVIDIA RTX 2050 stays
+#                           asleep so it's fully available for games.
+#   * Machine learning   -> OpenVINO on the same Intel iGPU.
+#   * Resource caps       -> every service has a hard CPU/RAM ceiling AND a low
+#                           cpu_shares weight, so Immich yields to your games and
+#                           can never starve them. These are MAX limits; idle
+#                           usage is far lower.
+#
+# To stop Immich while gaming:   docker compose stop
+# To start it again:             docker compose start
+#
+name: immich
+
+services:
+  immich-server:
+    container_name: immich_server
+    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-release}
+    # Intel Quick Sync HW transcoding (maps /dev/dri). Switch service to `vaapi`
+    # below if QSV ever misbehaves — same device, different driver path.
+    extends:
+      file: hwaccel.transcoding.yml
+      service: quicksync
+    volumes:
+      - ${UPLOAD_LOCATION}:/data
+      - /etc/localtime:/etc/localtime:ro
+    env_file:
+      - .env
+    ports:
+      - '2283:2283'
+    # Host GIDs so the container can use the iGPU: render=987, video=983
+    group_add:
+      - "987"
+      - "983"
+    depends_on:
+      - redis
+      - database
+    restart: always
+    healthcheck:
+      disable: false
+    # --- gaming-friendly resource ceiling ---
+    cpu_shares: 256          # yields CPU to host (games) under contention
+    deploy:
+      resources:
+        limits:
+          cpus: '4.0'
+          memory: 3G
+
+  immich-machine-learning:
+    container_name: immich_machine_learning
+    # NOTE the `-openvino` suffix: this is the Intel-iGPU build of the ML image.
+    image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION:-release}-openvino
+    extends:
+      file: hwaccel.ml.yml
+      service: openvino
+    volumes:
+      - model-cache:/cache
+    env_file:
+      - .env
+    group_add:
+      - "987"
+      - "983"
+    restart: always
+    healthcheck:
+      disable: false
+    cpu_shares: 256
+    deploy:
+      resources:
+        limits:
+          cpus: '4.0'
+          memory: 4G
+
+  redis:
+    container_name: immich_redis
+    image: docker.io/valkey/valkey:9@sha256:3b55fbaa0cd93cf0d9d961f405e4dfcc70efe325e2d84da207a0a8e6d8fde4f9
+    healthcheck:
+      test: redis-cli ping || exit 1
+    restart: always
+    cpu_shares: 512
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+
+  database:
+    container_name: immich_postgres
+    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_DB: ${DB_DATABASE_NAME}
+      POSTGRES_INITDB_ARGS: '--data-checksums'
+    volumes:
+      - ${DB_DATA_LOCATION}:/var/lib/postgresql/data
+    shm_size: 128mb
+    restart: always
+    healthcheck:
+      disable: false
+    cpu_shares: 512
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
+
+volumes:
+  model-cache:

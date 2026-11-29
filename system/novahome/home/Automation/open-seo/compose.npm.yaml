@@ -1,0 +1,12 @@
+# Local addition (not upstream): puts the web container on NPM's network so
+# proxy host seo.novarch.site can reach it as open-seo:80 without a ufw rule.
+services:
+  web:
+    networks:
+      default:
+      npm:
+        aliases: [open-seo]
+networks:
+  npm:
+    name: nginx-proxy-manager_default
+    external: true

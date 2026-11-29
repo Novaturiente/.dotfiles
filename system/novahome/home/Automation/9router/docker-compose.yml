@@ -1,0 +1,31 @@
+services:
+  9router:
+    image: decolua/9router:latest
+    container_name: 9router
+    restart: unless-stopped
+    env_file:
+      - ./.env
+    environment:
+      - PORT=20128
+      - HOSTNAME=0.0.0.0
+      - DATA_DIR=/app/data
+      - NODE_ENV=production
+      - BASE_URL=http://localhost:20128
+      - TZ=Asia/Kolkata
+    volumes:
+      - ./data:/app/data
+    ports:
+      # Trial alongside OmniRoute (which owns host 20128): loopback + Tailscale only, no LAN/ufw exposure.
+      - "127.0.0.1:20129:20128"
+      - "100.88.215.101:20129:20128"
+      # OAuth callback (Codex) via the socat sidecar below; reach it from the laptop with an SSH tunnel.
+      - "127.0.0.1:1455:1456"
+
+  # 9router's Codex callback listener binds the container's own 127.0.0.1:1455, which Docker cannot publish.
+  # This shares 9router's network namespace and re-exposes it on 1456.
+  9router-callback:
+    image: alpine/socat:latest
+    container_name: 9router-callback
+    restart: unless-stopped
+    network_mode: service:9router
+    command: TCP-LISTEN:1456,fork,reuseaddr TCP:127.0.0.1:1455

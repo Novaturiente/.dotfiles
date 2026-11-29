@@ -1,0 +1,24 @@
+# On-demand game-streaming session: gamescope + Lutris as nova on tty1 (seat0).
+# Installed to /etc/systemd/system/ by ~/Data/sunshine-session-sudo.sh; not enabled.
+# Start/stop with ~/Automation/sunshine/game.sh (polkit lets nova do it without sudo).
+[Unit]
+Description=Game streaming session (gamescope + Lutris on tty1)
+After=systemd-user-sessions.service getty@tty1.service
+Conflicts=getty@tty1.service
+
+[Service]
+User=nova
+WorkingDirectory=~
+PAMName=login
+Environment=XDG_SESSION_TYPE=wayland
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+ExecStart=/usr/bin/gamescope --prefer-vk-device 8086:46a6 -O DP-1,eDP-1 -W 1920 -H 1080 -r 60 -- lutris
+Restart=no

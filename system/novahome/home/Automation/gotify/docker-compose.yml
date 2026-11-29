@@ -1,0 +1,12 @@
+services:
+  gotify:
+    image: gotify/server:latest
+    container_name: gotify
+    network_mode: host
+    environment:
+      - GOTIFY_SERVER_PORT=8088
+      - GOTIFY_DEFAULTUSER_PASS=admin
+      - TZ=Asia/Kolkata
+    volumes:
+      - "./data:/app/data"
+    restart: unless-stopped

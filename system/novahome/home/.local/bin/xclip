@@ -1,0 +1,10 @@
+#!/bin/sh
+# Stand-in xclip for novahome (no display). Install: ~/.local/bin/xclip.
+# Agents in a tty session (pi, Claude Code) read clipboard images via xclip, not
+# wl-paste; serve them the image novarch's clip-push.sh pushed, via the wl-paste stand-in.
+case " $* " in *" -o "* | *" -out "*) ;; *) exit 1 ;; esac
+case " $* " in
+*" TARGETS "*) exec ~/.local/bin/wl-paste -l ;;
+*image/*) exec ~/.local/bin/wl-paste -t image/png ;;
+*) exit 1 ;;
+esac
