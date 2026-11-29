@@ -46,7 +46,6 @@ git -C "$A/open-seo" checkout -q -f FETCH_HEAD
 # file in ~/Automation.
 sudo bash "$A/cpu-power/install.sh"   # replaces thermald, lifts the 20 W cap
 sudo bash "$A/panel-idle/install.sh"  # panel backlight off after 5 idle minutes
-sudo bash "$A/sunshine/install.sh"    # game streaming: packages, gamestream unit, polkit rule, capability
 sudo install -m 755 -o root -g root "$A/backup/backup-root.sh" /usr/local/sbin/backup-root.sh
 sudo install -m 644 "$A/backup/backup-root.service" "$A/backup/backup-root.timer" /etc/systemd/system/
 sudo install -m 644 "$A/samba/smb.conf" /etc/samba/smb.conf

@@ -144,7 +144,6 @@ Do these in order: later steps need files from the restore.
    rsync -a $S/hermes/ ~/.hermes/
    rsync -a $S/agents/novacode/ ~/.novacode/
    rsync -a $S/agents/claude/ ~/.claude/
-   rsync -a $S/sunshine/ ~/.config/sunshine/   # paired Moonlight clients
    rsync -a $S/home-files/ ~/   # dopbase-root.json, .secrets, .claude.json, gh/gcloud/codex logins, ~ scripts
    rsync -a $S/Projects/ ~/Projects/   # source + .git, no node_modules/.venv: reinstall per project
    chmod 700 ~/.ssh ~/.dopbase; chmod 600 ~/.env ~/.ssh/id_*
@@ -190,9 +189,10 @@ Do these in order: later steps need files from the restore.
      `~/Jellyfin` config wins over the backup copy; secrets and data stay as restored),
    - clones open-seo at the pinned commit and restores its Docker volumes from
      `home-secrets_backup/openseo/` (skipped for volumes that already exist),
-   - installs the root pieces from `~/Automation`: `cpu-power`, `panel-idle` and
-     `sunshine` (their `install.sh`), `backup-root` script and timer, `smb.conf` (then enables
-     smb/nmb),
+   - installs the root pieces from `~/Automation`: `cpu-power` and `panel-idle`
+     (their `install.sh`), `backup-root` script and timer, `smb.conf` (then enables
+     smb/nmb). No game streaming: novahome is headless only (`sunshine/` stays in
+     `~/Automation` unused; `$B/Games_backup` stays on the drive),
    - gives container-owned paths their owners back (`non-nova-owners.txt`),
    - links the adb key the TV trusts into `~/.android`,
    - runs `uv sync` for telegram-file-bot,
